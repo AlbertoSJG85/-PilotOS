@@ -9,7 +9,7 @@ import { getGastos, getGastosFijos, getResumenDashboard, updateGastoFijo } from 
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { getSessionUser } from '@/lib/auth';
 import type { Gasto, GastoFijo } from '@/types';
-import { PeriodFilter } from '@/components/features/period-filter';
+import { PeriodFilter, fechasDelPeriodo } from '@/components/features/period-filter';
 
 const TIPO_BADGE: Record<string, 'success' | 'warning' | 'danger' | 'info' | 'default'> = {
   COMBUSTIBLE: 'warning',
@@ -23,8 +23,7 @@ const TIPO_BADGE: Record<string, 'success' | 'warning' | 'danger' | 'info' | 'de
 
 function GastosPageContent() {
   const searchParams = useSearchParams();
-  const desde = searchParams.get('desde') || undefined;
-  const hasta = searchParams.get('hasta') || undefined;
+  const { desde, hasta } = fechasDelPeriodo(searchParams);
 
   const [gastos, setGastos] = useState<Gasto[]>([]);
   const [gastosFuera, setGastosFuera] = useState<Gasto[]>([]);

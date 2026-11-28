@@ -11,12 +11,11 @@ import { formatCurrency, formatDate } from '@/lib/utils';
 import { FileText, DollarSign, Car } from 'lucide-react';
 import { getSessionUser } from '@/lib/auth';
 import type { ParteDiario } from '@/types';
-import { PeriodFilter } from '@/components/features/period-filter';
+import { PeriodFilter, fechasDelPeriodo } from '@/components/features/period-filter';
 
 function DriverDashboardContent() {
   const searchParams = useSearchParams();
-  const desde = searchParams.get('desde') || undefined;
-  const hasta = searchParams.get('hasta') || undefined;
+  const { desde, hasta } = fechasDelPeriodo(searchParams);
   const user = getSessionUser();
   const [partes, setPartes] = useState<ParteDiario[]>([]);
   const [vehiculoInfo, setVehiculoInfo] = useState('');

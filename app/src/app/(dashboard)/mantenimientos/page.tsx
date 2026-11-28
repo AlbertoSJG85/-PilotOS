@@ -1,6 +1,6 @@
 'use client';
 
-import { etiquetaTipoMantenimiento } from '@/lib/utils/estados';
+import { etiquetaTipoMantenimiento, nombreMantenimiento } from '@/lib/utils/estados';
 import { useEffect, useState } from 'react';
 import { PageHeader } from '@/components/layout';
 import { Card, Badge, Skeleton, Button, Input } from '@/components/ui';
@@ -318,7 +318,7 @@ export default function MantenimientosPage() {
                     <div className="flex items-center justify-between gap-4">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="font-medium text-zinc-100">{m.catalogo.nombre}</span>
+                          <span className="font-medium text-zinc-100">{nombreMantenimiento(m.catalogo.nombre)}</span>
                           <Badge variant={etiquetaDe(m).variant}>{etiquetaDe(m).texto}</Badge>
                           {!m.activo && <Badge variant="danger">INACTIVO</Badge>}
                         </div>

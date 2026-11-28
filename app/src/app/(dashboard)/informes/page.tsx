@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { PageHeader } from '@/components/layout';
-import { PeriodFilter } from '@/components/features/period-filter';
+import { PeriodFilter, fechasDelPeriodo } from '@/components/features/period-filter';
 import { Card, StatCard, Skeleton, Button } from '@/components/ui';
 import { getResumenDashboard } from '@/lib/api';
 import type { ResumenDashboard } from '@/lib/api/dashboard';
@@ -26,8 +26,7 @@ import { FileDown, Calculator, DollarSign, Fuel, Users, Wallet } from 'lucide-re
  */
 function InformesContent() {
     const searchParams = useSearchParams();
-    const desde = searchParams.get('desde') || undefined;
-    const hasta = searchParams.get('hasta') || undefined;
+    const { desde, hasta } = fechasDelPeriodo(searchParams);
     const [resumen, setResumen] = useState<ResumenDashboard | null>(null);
     const [loading, setLoading] = useState(true);
     const user = getSessionUser();

@@ -9,7 +9,7 @@ import { Button, Card, Badge, Skeleton } from '@/components/ui';
 import { getPartes } from '@/lib/api';
 import { formatCurrency, formatDate, formatKm } from '@/lib/utils';
 import type { ParteDiario } from '@/types';
-import { PeriodFilter } from '@/components/features/period-filter';
+import { PeriodFilter, fechasDelPeriodo } from '@/components/features/period-filter';
 
 const ESTADO_BADGE: Record<string, 'success' | 'warning' | 'danger' | 'info' | 'default'> = {
   ENVIADO: 'info',
@@ -21,8 +21,7 @@ const ESTADO_BADGE: Record<string, 'success' | 'warning' | 'danger' | 'info' | '
 
 function PartesPageContent() {
   const searchParams = useSearchParams();
-  const desde = searchParams.get('desde') || undefined;
-  const hasta = searchParams.get('hasta') || undefined;
+  const { desde, hasta } = fechasDelPeriodo(searchParams);
 
   const [partes, setPartes] = useState<ParteDiario[]>([]);
   const [loading, setLoading] = useState(true);

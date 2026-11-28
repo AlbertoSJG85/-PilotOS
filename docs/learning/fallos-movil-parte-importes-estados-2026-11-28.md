@@ -12,3 +12,5 @@ Hallados recorriendo la app entera con una empresa ficticia en local (no con los
 | En Informes las cifras se salían por la derecha en móvil | Tarjetas de dos columnas con icono al lado del importe | En móvil el icono va encima y el importe es algo menor | Revisar a 390 px las pantallas con importes grandes |
 | El gráfico «Día a día» del asalariado salía vacío | Barras con altura en % dentro de una columna sin altura | La columna ocupa todo el alto y la barra va en un hueco `flex-1` | Mirar los gráficos con datos, no solo que no den error |
 | Mantenimientos enseñaba `POR_FECHA`, `SEGUN_USO` | Código interno pintado en crudo | `etiquetaTipoMantenimiento` | La misma regla que los estados |
+| El panel podía decir «Mes actual» con cifras de todo y Seguridad Social 0 | La primera carga iba sin fechas y competía con la segunda | `fechasDelPeriodo`: sin periodo en la URL ya se piden las del mes | Un valor por defecto se aplica al pedir, no solo al escribir la URL |
+| Mantenimientos sin tildes en pantalla | Se pintaba el nombre del catálogo | `nombreMantenimiento` en panel y mantenimientos | El nombre del catálogo es una clave, no un texto |

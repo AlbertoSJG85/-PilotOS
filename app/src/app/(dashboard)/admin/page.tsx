@@ -1,6 +1,6 @@
 'use client';
 
-import { etiquetaEstadoParte } from '@/lib/utils/estados';
+import { etiquetaEstadoParte, nombreMantenimiento } from '@/lib/utils/estados';
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -12,15 +12,14 @@ import { formatCurrency, formatDate } from '@/lib/utils';
 import { DollarSign, Fuel, TrendingUp, Wrench, AlertTriangle, ArrowRight, Activity, CalendarDays, FileText, Car, CreditCard, Banknote } from 'lucide-react';
 import type { ParteDiario, Vehiculo, Anomalia, MantenimientoVehiculo } from '@/types';
 import type { ResumenDashboard } from '@/lib/api/dashboard';
-import { PeriodFilter } from '@/components/features/period-filter';
+import { PeriodFilter, fechasDelPeriodo } from '@/components/features/period-filter';
 import { PartesRetenidos } from '@/components/features/partes-retenidos';
 import { ViasPanel } from '@/components/features/vias-panel';
 import { RevisionesPendientes } from '@/components/features/revisiones-pendientes';
 
 function AdminDashboardContent() {
   const searchParams = useSearchParams();
-  const desde = searchParams.get('desde') || undefined;
-  const hasta = searchParams.get('hasta') || undefined;
+  const { desde, hasta } = fechasDelPeriodo(searchParams);
 
   const [partes, setPartes] = useState<ParteDiario[]>([]);
   const [vehiculos, setVehiculos] = useState<Vehiculo[]>([]);
@@ -312,7 +311,7 @@ function AdminDashboardContent() {
                 {mantenimientos.map(m => (
                   <div key={m.id} className="flex flex-col gap-1 p-2 rounded-lg hover:bg-zinc-800 transition-colors">
                     <div className="flex justify-between items-center">
-                      <span className="text-sm font-medium text-zinc-200">{m.catalogo?.nombre || 'Taller'}</span>
+                      <span className="text-sm font-medium text-zinc-200">{m.catalogo?.nombre ? nombreMantenimiento(m.catalogo.nombre) : 'Taller'}</span>
                       <Badge variant={m.estado === 'VENCIDO' ? 'danger' : 'warning'} className="text-[10px] px-1.5 py-0">{m.estado}</Badge>
                     </div>
                     <div className="text-xs text-zinc-500 flex justify-between gap-4">

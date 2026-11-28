@@ -44,6 +44,15 @@ export function getRangoPeriodo(periodo: Periodo): { desde?: string; hasta?: str
     return {};
 }
 
+/**
+ * Fechas que debe pedir una pantalla. Sin `periodo` en la URL (primera carga) son ya las del periodo por defecto: antes se
+ * pedía primero SIN fechas y, si esa respuesta llegaba la última, se veían cifras de otro periodo bajo «Mes actual».
+ */
+export function fechasDelPeriodo(params: { get(nombre: string): string | null }): { desde?: string; hasta?: string } {
+    if (!params.get('periodo')) return getRangoPeriodo(DEFAULT_PERIODO);
+    return { desde: params.get('desde') || undefined, hasta: params.get('hasta') || undefined };
+}
+
 export function PeriodFilter() {
     const router = useRouter();
     const pathname = usePathname();
