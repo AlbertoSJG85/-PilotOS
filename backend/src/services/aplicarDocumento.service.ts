@@ -21,6 +21,7 @@
  * Idempotencia: el documento guarda `aplicado_at`. Un documento no puede
  * reiniciar dos veces el mismo contador ni duplicar el gasto.
  */
+import { nombreMantenimiento } from '../lib/nombreMantenimiento';
 import path from 'path';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
@@ -205,7 +206,7 @@ export async function aplicarDocumentoConfirmado(
             });
 
             if (!primerMantenimientoId) primerMantenimientoId = mant.id;
-            actualizados.push(mant.catalogo.nombre);
+            actualizados.push(nombreMantenimiento(mant.catalogo.nombre));
         }
 
         let gastoId: string | null = null;
