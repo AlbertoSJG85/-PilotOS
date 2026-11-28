@@ -16,6 +16,7 @@
  * guardan en el servidor, no en Drive. Drive es la siguiente fase.
  */
 
+import { nombreMantenimiento } from '@/lib/utils/estados';
 import { useEffect, useState, useCallback } from 'react';
 import { PageHeader } from '@/components/layout';
 import { Card, Badge, Skeleton, Button, Input } from '@/components/ui';
@@ -120,7 +121,7 @@ function Confirmacion({
               <Fila etiqueta="Km del documento" valor={`${propuesta.km_documento.toLocaleString('es-ES')} km`} />
             )}
             {propuesta.mantenimientos_detectados.length > 0 && (
-              <Fila etiqueta="Pone al día" valor={propuesta.mantenimientos_detectados.join(', ')} />
+              <Fila etiqueta="Pone al día" valor={propuesta.mantenimientos_detectados.map(nombreMantenimiento).join(', ')} />
             )}
           </dl>
           {error && <p className="mt-2 text-xs text-red-300">{error}</p>}
