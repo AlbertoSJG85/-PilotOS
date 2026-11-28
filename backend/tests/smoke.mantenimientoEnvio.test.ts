@@ -85,6 +85,19 @@ describe('procesarMantenimientos → enviarAvisoGloria (llamada real, no solo es
         expect(resultado.avisosFallidos).toBe(0);
     });
 
+    it('el aviso que lee la persona va con tildes aunque el catálogo guarde el nombre sin ellas', async () => {
+        avisarPatronMock.mockResolvedValue({ ok: true });
+        const prisma = prismaMockCon({ catalogo: { nombre: 'ITV del vehiculo' }, proximo_km: null, proxima_fecha: new Date(Date.now() + 10 * 86_400_000) });
+
+        await procesarMantenimientos(prisma as any);
+
+        const creado = prisma.aviso.create.mock.calls[0][0].data;
+        expect(creado.titulo).toBe('Mantenimiento próximo: ITV del vehículo');
+        expect(creado.mensaje).toContain('Vehículo 1234ABC: ITV del vehículo.');
+        expect(creado.mensaje).toContain('días o menos');
+        expect(avisarPatronMock.mock.calls[0][1].template_params.mantenimiento).toBe('ITV del vehículo');
+    });
+
     it('mantenimiento vencido → tipo mantenimiento_vencido', async () => {
         avisarPatronMock.mockResolvedValue({ ok: true });
         const prisma = prismaMockCon({ proximo_km: 8500 }); // ya pasado (km_actuales 9000)

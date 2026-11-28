@@ -23,6 +23,7 @@
  * como fixture. Mientras tanto, el paso de confirmación es lo que sostiene el
  * dato: si el OCR no encuentra un campo, la persona lo escribe y ya está.
  */
+import { nombreMantenimiento } from '../lib/nombreMantenimiento';
 import crypto from 'crypto';
 import { prisma } from '../lib/prisma';
 import { analizarImagen, extraerTextoImagen, normalizarNumerosOcr } from './ocr.service';
@@ -78,11 +79,6 @@ export function inspeccionDeFactura(texto: string): string | undefined {
     if (/per[ií]odica/i.test(texto)) return 'ITV del vehiculo';
     return undefined;
 }
-
-const NOMBRE_LEGIBLE: Record<string, string> = {
-    'ITV / verificacion del taximetro': 'Verificación del taxímetro',
-    'ITV del vehiculo': 'ITV del vehículo',
-};
 
 /**
  * Decide qué es el documento por las palabras que aparecen. Si no lo tiene
@@ -466,7 +462,7 @@ export function analizarDocumentoVehiculo(
     if (tipo === 'DOCUMENTO_VEHICULO_SIN_CLASIFICAR') propuesta.mantenimientos_detectados = [];
     if (propuesta.mantenimientos_detectados.length > 0) {
         propuesta.concepto = propuesta.mantenimientos_detectados
-            .map((m) => NOMBRE_LEGIBLE[m] ?? m).join(', ');
+            .map((m) => nombreMantenimiento(m)).join(', ');
     }
 
     const total = extraerImporteFactura(texto);

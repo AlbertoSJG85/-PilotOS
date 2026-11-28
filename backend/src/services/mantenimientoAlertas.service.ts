@@ -18,6 +18,7 @@
  * campo solo existia, sin forma definida, en Onboarding, y ningun sitio del
  * codigo lo leia ni lo escribia.
  */
+import { nombreMantenimiento } from '../lib/nombreMantenimiento';
 import { PrismaClient } from '@prisma/client';
 import { avisarPatron } from './notificacion.service';
 
@@ -250,11 +251,12 @@ export async function procesarMantenimientos(
                 ? (nivelKm! > 0 ? `Quedan ${nivelKm} km o menos` : `Vencido por km (exceso ≥ ${-nivelKm!} km)`)
                 : null;
             const motivoDias = avisarDias
-                ? (nivelDias! > 0 ? `Quedan ${nivelDias} dias o menos` : `Vencido por fecha (exceso ≥ ${-nivelDias!} dias)`)
+                ? (nivelDias! > 0 ? `Quedan ${nivelDias} días o menos` : `Vencido por fecha (exceso ≥ ${-nivelDias!} días)`)
                 : null;
-            const titulo = `${vencido ? 'Mantenimiento VENCIDO' : 'Mantenimiento proximo'}: ${mant.catalogo.nombre}`;
+            const nombre = nombreMantenimiento(mant.catalogo.nombre);
+            const titulo = `${vencido ? 'Mantenimiento VENCIDO' : 'Mantenimiento próximo'}: ${nombre}`;
             const mensaje = [
-                `Vehiculo ${vehiculo.matricula}: ${mant.catalogo.nombre}.`,
+                `Vehículo ${vehiculo.matricula}: ${nombre}.`,
                 motivoKm,
                 motivoDias,
             ].filter(Boolean).join(' ');
@@ -284,7 +286,7 @@ export async function procesarMantenimientos(
             if (!previo) resultado.avisosCreados++;
 
             const tipoAviso = vencido ? 'mantenimiento_vencido' : 'mantenimiento_proximo';
-            const templateParams = { matricula: vehiculo.matricula, mantenimiento: mant.catalogo.nombre, motivo: motivoKm ?? motivoDias ?? '' };
+            const templateParams = { matricula: vehiculo.matricula, mantenimiento: nombre, motivo: motivoKm ?? motivoDias ?? '' };
 
             // Los dos canales (2026-08-12): el WhatsApp sigue dependiendo de
             // que Meta apruebe la plantilla, el correo no depende de nadie.

@@ -6,6 +6,8 @@
  * GlorIA los usa para identificar usuarios, obtener contexto operativo
  * y ejecutar acciones desde WhatsApp.
  */
+import { frasesDeVencimientos } from '../lib/vencimientos';
+import { nombreMantenimiento } from '../lib/nombreMantenimiento';
 import { Router, Request, Response } from 'express';
 import express from 'express';
 import crypto from 'crypto';
@@ -67,6 +69,32 @@ router.get('/usuario-por-telefono', async (req: Request, res: Response) => {
                 where: { patron_id: user.id, activo: true },
             });
 
+        // Vencimientos del taxi para que GlorIA conteste «¿cuándo me toca la ITV?» con el dato real (2026-11-28).
+        // El dueño ve todos sus coches; el conductor, solo los que tiene asignados. Si algo falla, la persona se
+        // identifica igual: sin vencimientos, GlorIA la manda a la app como antes.
+        let vencimientos: string[] = [];
+        if (cliente) {
+            try {
+                const esPatron = conductor?.es_patron ?? (cliente.patron_id === user.id);
+                if (await clienteTieneFeaturePro(cliente.patron_id, 'pilotos_proactividad')) {
+                    const mantenimientos = await prisma.mantenimientoVehiculo.findMany({
+                        where: {
+                            activo: true,
+                            vehiculo: {
+                                cliente_id: cliente.id,
+                                activo: true,
+                                ...(esPatron ? {} : { conductores: { some: { conductor_id: conductor!.id, activo: true } } }),
+                            },
+                        },
+                        include: { catalogo: true, vehiculo: true },
+                    });
+                    vencimientos = frasesDeVencimientos(mantenimientos);
+                }
+            } catch (err: any) {
+                console.error('[INTERNAL] vencimientos no disponibles:', err.message);
+            }
+        }
+
         res.json({
             status: 'OK',
             found: true,
@@ -83,6 +111,7 @@ router.get('/usuario-por-telefono', async (req: Request, res: Response) => {
                     tipo_actividad: cliente.tipo_actividad,
                     es_patron: conductor?.es_patron ?? (cliente.patron_id === user.id),
                     conductor_id: conductor?.id ?? null,
+                    vencimientos,
                 }
                 : null,
         });
@@ -185,7 +214,7 @@ router.get('/resumen', async (req: Request, res: Response) => {
                     : null,
                 mantenimientos_alerta: mantenimientosAlerta.map((m) => ({
                     vehiculo: m.vehiculo.matricula,
-                    mantenimiento: m.catalogo.nombre,
+                    mantenimiento: nombreMantenimiento(m.catalogo.nombre),
                     tipo: m.catalogo.tipo,
                     estado: m.estado,
                     proximo_km: m.proximo_km,
@@ -410,7 +439,7 @@ router.get('/mantenimientos', async (req: Request, res: Response) => {
             status: 'OK',
             mantenimientos: mantenimientos.map((m) => ({
                 id: m.id,
-                nombre: m.catalogo.nombre,
+                nombre: nombreMantenimiento(m.catalogo.nombre),
                 tipo: m.catalogo.tipo,
                 estado: m.estado,
                 proximo_km: m.proximo_km,
