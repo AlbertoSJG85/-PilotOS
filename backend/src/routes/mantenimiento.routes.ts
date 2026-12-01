@@ -157,8 +157,10 @@ router.post('/vehiculo/:vehiculoId/personalizado', requireAuth, requireClienteCo
                 data: {
                     vehiculo_id: vehiculo.id,
                     catalogo_id: item.id,
-                    proximo_km: item.frecuencia_km ? vehiculo.km_actuales + item.frecuencia_km : null,
-                    proxima_fecha: item.frecuencia_meses ? sumarMeses(new Date(), item.frecuencia_meses) : null,
+                    // 2026-12-01: sin próximo hasta que se diga cuándo se hizo
+                    // (igual que en el alta): crear uno no es haberlo hecho hoy.
+                    proximo_km: null,
+                    proxima_fecha: null,
                 },
                 include: { catalogo: true },
             });

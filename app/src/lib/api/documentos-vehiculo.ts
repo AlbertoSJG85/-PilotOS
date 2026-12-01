@@ -105,3 +105,8 @@ export async function revisarDocumento(
 ): Promise<{ status: string; aplicado?: boolean; mantenimientos_actualizados?: string[]; gasto_id?: string | null; avisos?: string[] }> {
   return apiFetch(`/api/documentos-vehiculo/${id}/revisar`, { method: 'POST', body: { aprobar, datos } });
 }
+
+/** Borra un documento que todavía no se ha aplicado (la foto que salió mal). Solo el dueño. */
+export async function borrarDocumentoVehiculo(id: string): Promise<ApiResponse<null>> {
+  return apiFetch(`/api/documentos-vehiculo/${id}`, { method: 'DELETE' });
+}

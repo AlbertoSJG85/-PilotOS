@@ -9,7 +9,7 @@ import { StatCard, Card, Badge, Skeleton, Button } from '@/components/ui';
 import { getPartes, getResumenDashboard, getVehiculos, getAnomalias, getMantenimientosProximos, marcarAnomaliaRevisada } from '@/lib/api';
 import { getSessionUser } from '@/lib/auth';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { DollarSign, Fuel, TrendingUp, Wrench, AlertTriangle, ArrowRight, Activity, CalendarDays, FileText, Car, CreditCard, Banknote } from 'lucide-react';
+import { DollarSign, Fuel, TrendingUp, Wrench, Wallet, AlertTriangle, ArrowRight, Activity, CalendarDays, FileText, Car, CreditCard, Banknote } from 'lucide-react';
 import type { ParteDiario, Vehiculo, Anomalia, MantenimientoVehiculo } from '@/types';
 import type { ResumenDashboard } from '@/lib/api/dashboard';
 import { PeriodFilter, fechasDelPeriodo } from '@/components/features/period-filter';
@@ -83,6 +83,12 @@ function AdminDashboardContent() {
   // de un gasto que no se ha registrado.
   const subtituloGastos = `${formatCurrency(gastosVariables)} variables · ${formatCurrency(gastosFijos)} fijos`;
   const beneficioEstimado = resumen?.beneficio_estimado ?? 0;
+  // Tu reparto (2026-12-01): lo que le toca al dueño del neto — lo suyo
+  // íntegro y su parte de lo que hace el asalariado. Es la cifra de la que se
+  // restan los gastos para llegar al beneficio; sin ella, del neto al
+  // beneficio había un salto que no se entendía.
+  const tuReparto = resumen?.ingreso_patron ?? 0;
+  const pctReparto = totalNeto > 0 ? Math.round((tuReparto / totalNeto) * 100) : null;
   const totalDatafono = resumen?.datafono ?? 0;
   const totalEfectivo = resumen?.efectivo_estimado ?? 0;
   const tieneAsalariados = getSessionUser()?.tiene_asalariados ?? false;
@@ -121,8 +127,8 @@ function AdminDashboardContent() {
         <PageHeader title="Panel de Control" description="Visión ejecutiva del negocio y estado de la flota">
           <PeriodFilter />
         </PageHeader>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-28" />)}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+          {[1, 2, 3, 4, 5, 6].map((i) => <Skeleton key={i} className="h-28" />)}
         </div>
       </>
     );
@@ -138,12 +144,13 @@ function AdminDashboardContent() {
           del dinero: lo que entra, lo que se va en combustible, lo que queda
           de operar, lo que cuesta el negocio y lo que sobra al final. Antes el
           beneficio salía el segundo, antes incluso de haber enseñado un coste. */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 mb-8">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 mb-8">
         <StatCard title="Facturación Bruta"   value={formatCurrency(totalBruto)}          subtitle={`${partes.length} partes`}   icon={DollarSign} />
         <StatCard title="Combustible"         value={formatCurrency(totalCombustible)}    subtitle="Descontado en turnos"        icon={Fuel}        variant="warning" />
         <StatCard title="Neto Operativo"      value={formatCurrency(totalNeto)}           subtitle="Bruto − combustible"         icon={Activity} />
+        <StatCard title="Tu reparto"          value={formatCurrency(tuReparto)}           subtitle={pctReparto !== null ? `Lo que te toca · ${pctReparto} % del neto` : 'Lo que te toca del neto'} icon={Wallet} variant="info" />
         <StatCard title="Gastos del periodo"  value={formatCurrency(gastosTotal)}         subtitle={subtituloGastos}             icon={Wrench}      variant="danger" />
-        <StatCard title="Beneficio Estimado"  value={formatCurrency(beneficioEstimado)}   subtitle="Lo que queda para ti"        icon={TrendingUp}  variant={beneficioEstimado >= 0 ? 'success' : 'danger'} />
+        <StatCard title="Beneficio Estimado"  value={formatCurrency(beneficioEstimado)}   subtitle="Tu reparto − gastos"         icon={TrendingUp}  variant={beneficioEstimado >= 0 ? 'success' : 'danger'} />
       </div>
 
       {/* Desglose datáfono vs efectivo estimado del periodo */}
@@ -305,7 +312,7 @@ function AdminDashboardContent() {
               <CalendarDays className="w-4 h-4 text-pilot-lime" /> Próximos Mantenimientos
             </h2>
             {mantenimientos.length === 0 ? (
-              <p className="text-sm text-zinc-500 text-center py-4">Todo al día de momento.</p>
+              <p className="text-sm text-zinc-500 text-center py-4">Nada vence en los próximos 30 días ni 1.000 km.</p>
             ) : (
               <div className="space-y-3">
                 {mantenimientos.map(m => (

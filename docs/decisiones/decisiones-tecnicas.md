@@ -460,3 +460,15 @@ Registro de decisiones tecnicas importantes del proyecto.
 - Medido en producción: la app llama al backend saliendo por `api.pilotos…` y Traefik pone la IP del propio servidor, así que **todas** las peticiones por la app compartían un único contador (10 intentos / 15 min para todos los taxistas juntos). La suplantación de IP que avisaba `ERR_ERL_PERMISSIVE_TRUST_PROXY` no era explotable (Traefik descarta el `X-Forwarded-For` del cliente).
 - Arreglo: `lib/limite-intentos.ts`. Contador por IP + cuenta (teléfono normalizado, usuario de partner o huella del enlace) en `/api/auth/*` y `/api/partners/*`; `trust proxy` = solo redes internas (`loopback, linklocal, uniquelocal`) en vez de `true`.
 - Pruebas: `tests/limite-intentos.test.ts`.
+
+## DT-043 · Gastos fijos con vigencia, gastos corregibles y mantenimientos sin fechas supuestas (2026-12-01)
+
+Salió de la reunión de Alberto con una clienta real. Decisiones de Alberto:
+
+- **Panel:** tarjeta «Tu reparto» (lo que le toca al dueño del neto) entre Neto y Gastos. El beneficio ya era tu reparto − gastos; faltaba enseñar el paso.
+- **Gastos fijos:** se añaden en cualquier momento (no solo en el alta), con nombre e importe > 0 obligatorios y el mes desde el que cuentan (`fecha_inicio`). Para quitarlos, dos casos: **dar de baja** (`fecha_baja`: cuenta hasta ese mes incluido, lo anterior se queda) y **borrar** (era un error: desaparece de todos los meses). Ya no hay interruptor activo/inactivo sin fecha. Pocas sugerencias (autónomo, seguro, gestoría, emisora, cuota del coche) y aviso, sin bloquear, si el nombre parece un impuesto (131, IGIC, IRPF, renta…).
+- **Gastos variables:** el dueño puede corregirlos y borrarlos. Al apuntar uno de mantenimiento a mano, elige qué mantenimientos deja al día (antes solo lo hacía el gasto que salía de una factura).
+- **Documentos:** el dueño puede borrar uno que todavía no se ha aplicado (la foto que no se va a leer bien nunca). Uno aplicado no: ya creó su gasto y puso al día sus mantenimientos.
+- **Mantenimientos:** el alta y los personalizados nacen **sin** próximo km ni fecha. Antes se daba por hecho que todo se había hecho el día del alta y el panel enseñaba «al día» lo que nadie había configurado. Los impuestos siguen en la lista, al final y tras una línea. Fuera «Cambio de aceite (test)», que una prueba automática dejó en el catálogo global.
+- **Datos existentes:** `backend/scripts/arreglo-2026-12-01-mantenimientos.sql` (nunca hechos, sin seguimiento, sin documento y sin edición manual → sin configurar; quita el de prueba). Se aplica en producción con copia previa, en el mismo despliegue.
+- Migración aditiva `20261201100000_gastos_fijos_vigencia`. Pruebas: `tests/smoke.economia.test.ts`.

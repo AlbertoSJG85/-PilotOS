@@ -70,4 +70,21 @@ describe('calcularGastosFijosDelPeriodo', () => {
         expect(calcularGastosFijosDelPeriodo(fijos)).toBeCloseTo(400, 5);
         expect(calcularGastosFijosDelPeriodo(fijos, new Date('2026-05-01'), new Date('2026-05-31'))).toBeCloseTo(400, 2);
     });
+
+    // 2026-12-01: un fijo añadido después (la cuota de un coche nuevo) no
+    // cuenta en los meses de antes, y uno dado de baja deja de contar
+    // después de su mes de baja, pero lo anterior se queda.
+    it('un fijo que empieza en diciembre no cuenta en noviembre', () => {
+        const fijos = [{ importe: 250, periodicidad: 'MENSUAL', fecha_inicio: new Date('2026-12-01') }];
+        expect(calcularGastosFijosDelPeriodo(fijos, new Date('2026-11-01'), new Date('2026-11-30'))).toBeCloseTo(0, 5);
+        expect(calcularGastosFijosDelPeriodo(fijos, new Date('2026-12-01'), new Date('2026-12-31'))).toBeCloseTo(250, 5);
+        expect(calcularGastosFijosDelPeriodo(fijos, new Date('2026-10-01'), new Date('2027-01-31'))).toBeCloseTo(500, 5);
+    });
+
+    it('un fijo dado de baja en octubre cuenta hasta octubre y no después', () => {
+        const fijos = [{ importe: 100, periodicidad: 'MENSUAL', fecha_baja: new Date('2026-10-15') }];
+        expect(calcularGastosFijosDelPeriodo(fijos, new Date('2026-10-01'), new Date('2026-10-31'))).toBeCloseTo(100, 5);
+        expect(calcularGastosFijosDelPeriodo(fijos, new Date('2026-11-01'), new Date('2026-11-30'))).toBeCloseTo(0, 5);
+        expect(calcularGastosFijosDelPeriodo(fijos, new Date('2026-09-01'), new Date('2026-12-31'))).toBeCloseTo(200, 5);
+    });
 });

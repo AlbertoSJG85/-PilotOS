@@ -20,9 +20,11 @@ import { useRouter } from 'next/navigation';
 import { Upload, FileCheck2, AlertTriangle } from 'lucide-react';
 import { PageHeader } from '@/components/layout';
 import { Card, Input, Button } from '@/components/ui';
-import { crearGasto, getVehiculos, uploadFoto } from '@/lib/api';
+import { crearGasto, getVehiculos, uploadFoto, getMantenimientosVehiculo } from '@/lib/api';
+import { getSessionUser } from '@/lib/auth';
+import { nombreMantenimiento, esMantenimientoImpuesto } from '@/lib/utils/estados';
 import { registrarDocumentoVehiculo, confirmarDocumento, type PropuestaDocumento } from '@/lib/api/documentos-vehiculo';
-import type { Vehiculo } from '@/types';
+import type { Vehiculo, MantenimientoVehiculo } from '@/types';
 
 /** Papeles que no tienen gasto: se confirman en Documentos. */
 const TIPOS_SIN_GASTO = ['CERTIFICADO_ITV', 'TARJETA_TRANSPORTE'];
@@ -59,11 +61,42 @@ export default function NuevoGastoPage() {
         forma_pago: 'EFECTIVO',
     });
 
+    // Gasto a mano que pone al día mantenimientos (2026-12-01). Antes un gasto
+    // escrito a mano («Correa de distribución») nunca tocaba el mantenimiento.
+    const [esPatron, setEsPatron] = useState(false);
+    const [mantenimientos, setMantenimientos] = useState<MantenimientoVehiculo[]>([]);
+    const [elegidos, setElegidos] = useState<string[]>([]);
+    const [kmHecho, setKmHecho] = useState('');
+
     useEffect(() => {
+        const u = getSessionUser();
+        setEsPatron(Boolean(u?.es_patron || u?.role === 'admin'));
         getVehiculos().then((res) => {
-            if (res.data) setVehiculos(res.data);
+            if (res.data) {
+                setVehiculos(res.data);
+                // Con un solo taxi no hay nada que elegir.
+                if (res.data.length === 1) setForm((f) => (f.vehiculo_id ? f : { ...f, vehiculo_id: res.data![0].id }));
+            }
         });
     }, []);
+
+    const vehiculoElegido = vehiculos.find((v) => v.id === form.vehiculo_id);
+    const ofrecerMantenimientos = !doc && esPatron && form.tipo === 'MANTENIMIENTO' && Boolean(form.vehiculo_id);
+
+    useEffect(() => {
+        setElegidos([]);
+        setMantenimientos([]);
+        if (!ofrecerMantenimientos) return;
+        setKmHecho(vehiculoElegido ? String(vehiculoElegido.km_actuales ?? '') : '');
+        getMantenimientosVehiculo(form.vehiculo_id)
+            .then((r) => setMantenimientos(
+                (r.data ?? [])
+                    // Los impuestos no se pagan como mantenimiento del coche.
+                    .filter((m) => m.activo && !esMantenimientoImpuesto(m.catalogo.nombre))
+                    .sort((a, b) => nombreMantenimiento(a.catalogo.nombre).localeCompare(nombreMantenimiento(b.catalogo.nombre), 'es')),
+            ))
+            .catch(() => setMantenimientos([]));
+    }, [ofrecerMantenimientos, form.vehiculo_id]);
 
     async function handleArchivo(e: ChangeEvent<HTMLInputElement>) {
         const file = e.target.files?.[0];
@@ -143,13 +176,21 @@ export default function NuevoGastoPage() {
                     return;
                 }
             } else {
+                const importe = parseFloat(form.importe);
+                if (!(importe > 0)) {
+                    setError('El importe tiene que ser mayor que 0.');
+                    return;
+                }
+                const conMantenimientos = ofrecerMantenimientos && elegidos.length > 0;
                 await crearGasto({
                     tipo: form.tipo,
                     descripcion: form.descripcion.trim(),
-                    importe: parseFloat(form.importe),
+                    importe,
                     fecha: form.fecha,
                     vehiculo_id: form.vehiculo_id || undefined,
                     forma_pago: form.forma_pago,
+                    mantenimientos: conMantenimientos ? elegidos : undefined,
+                    km: conMantenimientos && Number(kmHecho) > 0 ? Number(kmHecho) : undefined,
                 });
             }
 
@@ -313,7 +354,7 @@ export default function NuevoGastoPage() {
                             label="Importe (€)"
                             type="number"
                             step="0.01"
-                            min="0"
+                            min="0.01"
                             required
                             placeholder="0.00"
                             value={form.importe}
@@ -343,10 +384,43 @@ export default function NuevoGastoPage() {
                         </div>
                     </div>
 
+                    {ofrecerMantenimientos && mantenimientos.length > 0 && (
+                        <fieldset className="space-y-3 rounded-lg border border-zinc-800 bg-zinc-950 p-4">
+                            <legend className="px-1 text-sm font-medium text-zinc-200">¿Qué mantenimientos deja al día?</legend>
+                            <p className="text-xs text-zinc-500">
+                                Marca lo que se hizo. Si la factura incluye varias cosas (por ejemplo distribución y pastillas), márcalas todas aquí y
+                                registra un solo gasto con el total, no un gasto por cada cosa.
+                            </p>
+                            <div className="grid max-h-64 gap-1 overflow-y-auto pr-1 sm:grid-cols-2">
+                                {mantenimientos.map((m) => (
+                                    <label key={m.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm text-zinc-300 hover:bg-zinc-900">
+                                        <input
+                                            type="checkbox"
+                                            className="h-4 w-4 accent-pilot-lime"
+                                            checked={elegidos.includes(m.id)}
+                                            onChange={(e) => setElegidos((prev) => e.target.checked ? [...prev, m.id] : prev.filter((x) => x !== m.id))}
+                                        />
+                                        {nombreMantenimiento(m.catalogo.nombre)}
+                                    </label>
+                                ))}
+                            </div>
+                            {elegidos.length > 0 && (
+                                <Input
+                                    label="Km del coche cuando se hizo"
+                                    type="number"
+                                    inputMode="numeric"
+                                    min="0"
+                                    value={kmHecho}
+                                    onChange={(e) => setKmHecho(e.target.value)}
+                                />
+                            )}
+                        </fieldset>
+                    )}
+
                     {error && <p className="text-sm font-medium text-red-400">{error}</p>}
 
                     <Button type="submit" className="w-full" disabled={loading || leyendo || sinGasto}>
-                        {loading ? 'Guardando...' : doc && detectados.length > 0 && ponerAlDia ? 'Registrar gasto y poner al día' : 'Registrar Gasto'}
+                        {loading ? 'Guardando...' : (doc && detectados.length > 0 && ponerAlDia) || (ofrecerMantenimientos && elegidos.length > 0) ? 'Registrar gasto y poner al día' : 'Registrar Gasto'}
                     </Button>
                 </form>
             </Card>

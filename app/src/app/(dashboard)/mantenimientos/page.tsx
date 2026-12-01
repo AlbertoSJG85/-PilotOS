@@ -1,13 +1,15 @@
 'use client';
 
-import { etiquetaTipoMantenimiento, nombreMantenimiento } from '@/lib/utils/estados';
-import { useEffect, useState } from 'react';
+import { etiquetaTipoMantenimiento, nombreMantenimiento, esMantenimientoImpuesto } from '@/lib/utils/estados';
+import { Fragment, useEffect, useState } from 'react';
 import { PageHeader } from '@/components/layout';
 import { Card, Badge, Skeleton, Button, Input } from '@/components/ui';
 import { getVehiculos, getMantenimientosVehiculo, resolverMantenimiento, updateMantenimientoVehiculo, crearMantenimientoPersonalizado } from '@/lib/api';
 import { formatKm, formatDate } from '@/lib/utils';
 import { getSessionUser } from '@/lib/auth';
 import type { Vehiculo, MantenimientoVehiculo } from '@/types';
+
+const esImpuesto = esMantenimientoImpuesto;
 
 /**
  * Cómo se etiqueta un mantenimiento en la lista (2026-08-12).
@@ -89,6 +91,20 @@ export default function MantenimientosPage() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  // Al abrir (o cambiar de taxi), la primera pestaña con algo dentro. Si no
+  // hay nada configurado todavía, se abre «Sin configurar» en vez de una
+  // pestaña «Caducado» vacía que parecía decir que todo estaba al día.
+  const [pestañaElegidaPara, setPestañaElegidaPara] = useState<string | null>(null);
+  useEffect(() => {
+    if (!selectedVehiculo || pestañaElegidaPara === selectedVehiculo) return;
+    const lista = mantenimientos[selectedVehiculo];
+    if (!lista) return;
+    const vencido = lista.some((m) => m.vencido_real === true || m.estado === 'VENCIDO');
+    const configurado = lista.some((m) => m.ultima_ejecucion_fecha || m.proximo_km != null || m.proxima_fecha);
+    setTab(vencido ? 'caducado' : configurado ? 'al_dia' : 'sin_configurar');
+    setPestañaElegidaPara(selectedVehiculo);
+  }, [selectedVehiculo, mantenimientos, pestañaElegidaPara]);
 
   async function handleResolver(e: React.FormEvent, id: string) {
     e.preventDefault();
@@ -192,6 +208,14 @@ export default function MantenimientosPage() {
     { id: 'sin_configurar' as const, etiqueta: 'Sin configurar', lista: sinConfigurar },
   ];
   const pestañaActual = PESTAÑAS.find((p) => p.id === tab) ?? PESTAÑAS[0];
+  // Los impuestos van en la misma lista (se quiere ver si están al día o
+  // caducados), pero al final y separados por una línea: no son del coche
+  // (2026-12-01, decisión de Alberto).
+  const listaOrdenada = [
+    ...pestañaActual.lista.filter((m) => !esImpuesto(m.catalogo.nombre)),
+    ...pestañaActual.lista.filter((m) => esImpuesto(m.catalogo.nombre)),
+  ];
+  const primerImpuesto = listaOrdenada.findIndex((m) => esImpuesto(m.catalogo.nombre));
 
   const isPatron = user?.es_patron || user?.role === 'admin';
 
@@ -313,8 +337,15 @@ export default function MantenimientosPage() {
           {pestañaActual.lista.length > 0 && (
             <div className="mb-6">
               <div className="space-y-2">
-                {pestañaActual.lista.map((m) => (
-                  <Card key={m.id} className="flex flex-col gap-3">
+                {listaOrdenada.map((m, i) => (
+                  <Fragment key={m.id}>
+                  {i === primerImpuesto && (
+                    <div className="flex items-center gap-3 pt-4 pb-1" role="separator" aria-label="Impuestos">
+                      <span className="text-[11px] font-bold uppercase tracking-widest text-zinc-500">Impuestos</span>
+                      <span className="h-px flex-1 bg-zinc-800" />
+                    </div>
+                  )}
+                  <Card className="flex flex-col gap-3">
                     <div className="flex items-center justify-between gap-4">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
@@ -519,6 +550,7 @@ export default function MantenimientosPage() {
                       </form>
                     )}
                   </Card>
+                  </Fragment>
                 ))}
               </div>
             </div>
@@ -528,7 +560,7 @@ export default function MantenimientosPage() {
             <Card className="py-8 text-center text-zinc-500">Sin mantenimientos registrados para este vehiculo</Card>
           ) : pestañaActual.lista.length === 0 && (
             <Card className="py-8 text-center text-zinc-500">
-              {tab === 'caducado' && 'Nada caducado. Al día con todo.'}
+              {tab === 'caducado' && 'Nada caducado.'}
               {tab === 'al_dia' && 'Nada al día todavía.'}
               {tab === 'sin_configurar' && 'Todo tiene una periodicidad configurada.'}
             </Card>

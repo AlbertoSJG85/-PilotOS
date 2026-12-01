@@ -11,7 +11,6 @@ import { prisma } from '../lib/prisma';
 import { normalizarTelefono, variantesTelefono, esTelefonoValido } from '../lib/telefono';
 import { PLACEHOLDER_PASSWORD_HASHES } from '../lib/password';
 import { requireAuth, requireRol, AuthRequest } from '../middleware/auth.middleware';
-import { sumarMeses } from '../lib/fechas';
 import { resolverPreferenciasAvisos } from '../services/mantenimientoAlertas.service';
 import { planPro, provisionarCliente } from '../lib/nexos-pay';
 import { limpiarCodigoAsociacion } from '../lib/codigo-asociacion';
@@ -326,16 +325,23 @@ router.post('/:telefono/completar', async (req: Request, res: Response) => {
             });
 
             // 8. Gastos fijos dinámicos (Fase 5)
-            const gastosFijos = (onboarding.gastos_fijos as any[]) || [];
+            // 2026-12-01: solo los que tienen nombre e importe. Antes se
+            // guardaban también las filas vacías («Gasto onboarding», 0 €) y
+            // se quedaban en su panel para siempre sin poder quitarlas.
+            const gastosFijos = ((onboarding.gastos_fijos as any[]) || []).filter(
+                (gf) => typeof gf?.descripcion === 'string' && gf.descripcion.trim() && Number(gf.importe) > 0,
+            );
+            const inicioMes = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1));
             for (const gf of gastosFijos) {
                 await tx.gastoFijo.create({
                     data: {
                         cliente_id: cliente.id,
                         vehiculo_id: vehiculo.id,
                         tipo: gf.tipo || 'OTRO',
-                        descripcion: gf.descripcion || 'Gasto onboarding',
-                        importe: gf.importe || 0,
-                        periodicidad: gf.periodicidad || 'MENSUAL',
+                        descripcion: gf.descripcion.trim(),
+                        importe: Math.round(Number(gf.importe) * 100) / 100,
+                        periodicidad: ['MENSUAL', 'TRIMESTRAL', 'SEMESTRAL', 'ANUAL'].includes(gf.periodicidad) ? gf.periodicidad : 'MENSUAL',
+                        fecha_inicio: inicioMes,
                     },
                 });
             }
@@ -358,10 +364,14 @@ router.post('/:telefono/completar', async (req: Request, res: Response) => {
                     data: {
                         vehiculo_id: vehiculo.id,
                         catalogo_id: item.id,
-                        proximo_km: item.frecuencia_km ? vehiculo.km_actuales + item.frecuencia_km : null,
-                        proxima_fecha: item.frecuencia_meses
-                            ? sumarMeses(new Date(), item.frecuencia_meses)
-                            : null,
+                        // 2026-12-01: SIN próximo km ni fecha. Antes se daba
+                        // por hecho que todo se había hecho el día del alta
+                        // (aceite a km_actuales + 12.000, ITV a un año…) y el
+                        // panel enseñaba «al día» cosas que nadie había
+                        // configurado. Sin saber cuándo se hizo por última
+                        // vez, lo honrado es «sin configurar».
+                        proximo_km: null,
+                        proxima_fecha: null,
                     },
                 });
             }

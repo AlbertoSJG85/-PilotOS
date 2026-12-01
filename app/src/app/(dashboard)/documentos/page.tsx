@@ -22,11 +22,12 @@ import { PageHeader } from '@/components/layout';
 import { Card, Badge, Skeleton, Button, Input } from '@/components/ui';
 import { getVehiculos, uploadFoto } from '@/lib/api';
 import {
-  getDocumentosVehiculo, registrarDocumentoVehiculo, confirmarDocumento, revisarDocumento, reprocesarDocumento,
+  getDocumentosVehiculo, registrarDocumentoVehiculo, confirmarDocumento, revisarDocumento, reprocesarDocumento, borrarDocumentoVehiculo,
   type DocumentoVehiculo, type PropuestaDocumento, type DatosDocumento,
 } from '@/lib/api/documentos-vehiculo';
 import { formatCurrency, formatDate, urlDocumento } from '@/lib/utils';
-import { FileText, Upload, CheckCircle2, AlertTriangle, Pencil, FolderOpen } from 'lucide-react';
+import { FileText, Upload, CheckCircle2, AlertTriangle, Pencil, FolderOpen, Trash2 } from 'lucide-react';
+import { getSessionUser } from '@/lib/auth';
 import type { Vehiculo } from '@/types';
 import { ConexionDrive } from '@/components/features/conexion-drive';
 
@@ -201,6 +202,30 @@ export default function DocumentosPage() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [errorSubida, setErrorSubida] = useState<string | null>(null);
   const [reprocesandoId, setReprocesandoId] = useState<string | null>(null);
+  // Borrar un documento que no se va a poder leer bien nunca (2026-12-01).
+  const [borrarId, setBorrarId] = useState<string | null>(null);
+  const [borrando, setBorrando] = useState(false);
+  const [errorBorrar, setErrorBorrar] = useState<string | null>(null);
+  const [esPatron, setEsPatron] = useState(false);
+  useEffect(() => {
+    const u = getSessionUser();
+    setEsPatron(Boolean(u?.es_patron || u?.role === 'admin'));
+  }, []);
+
+  async function handleBorrar(id: string) {
+    setBorrando(true);
+    setErrorBorrar(null);
+    try {
+      await borrarDocumentoVehiculo(id);
+      setBorrarId(null);
+      setAviso('Documento borrado.');
+      cargar();
+    } catch (err) {
+      setErrorBorrar(err instanceof Error && err.message && !/^[a-z_]+$/.test(err.message) ? err.message : 'No se pudo borrar el documento.');
+    } finally {
+      setBorrando(false);
+    }
+  }
 
   const cargar = useCallback(() => {
     setLoading(true);
@@ -320,8 +345,35 @@ export default function DocumentosPage() {
                       >
                         {reprocesandoId === doc.id ? 'Leyendo…' : 'Reprocesar'}
                       </button>
+                      {esPatron && borrarId !== doc.id && (
+                        <button
+                          type="button"
+                          onClick={() => { setErrorBorrar(null); setBorrarId(doc.id); }}
+                          className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-red-400"
+                          title="Borrar este documento (por ejemplo, una foto que no se lee bien)"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Borrar
+                        </button>
+                      )}
                     </div>
                   </div>
+
+                  {borrarId === doc.id && (
+                    <div className="mt-3 flex flex-col gap-3 rounded-lg border border-red-500/30 bg-red-500/5 p-3 sm:flex-row sm:items-center sm:justify-between">
+                      <p className="text-sm text-red-200">
+                        ¿Borrar este documento? Desaparece de aquí y no se registra ningún gasto con él. Si la foto salió mal, bórrala y sube otra.
+                      </p>
+                      <div className="flex shrink-0 gap-2">
+                        <button type="button" onClick={() => setBorrarId(null)} disabled={borrando} className="rounded-lg px-3 py-1.5 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100">
+                          Cancelar
+                        </button>
+                        <button type="button" onClick={() => handleBorrar(doc.id)} disabled={borrando} className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-60">
+                          {borrando ? 'Borrando…' : 'Sí, borrar'}
+                        </button>
+                      </div>
+                      {errorBorrar && <p className="text-xs text-red-400">{errorBorrar}</p>}
+                    </div>
+                  )}
 
                   {propuesta ? (
                     <Confirmacion

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { AuthRequest, requireAuth, requirePatron } from '../middleware/auth.middleware';
 import { Decimal } from '@prisma/client/runtime/library';
-import { prorratearGastosFijos } from '../services/resumen.service';
+import { prorratearGastosFijos, filtroFijosComputables } from '../services/resumen.service';
 import { ESTADOS_COMPUTABLES } from '../services/retencionParte.service';
 
 const router = Router();
@@ -77,7 +77,7 @@ router.post('/', requirePatron, async (req, res, next) => {
 
         // 3. Gastos fijos vigentes
         const gastosFijos = await prisma.gastoFijo.findMany({
-            where: { cliente_id, activo: true }
+            where: filtroFijosComputables(cliente_id)
         });
 
         // Calculos

@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { Button, Input, Card, CardTitle, CardDescription } from '@/components/ui';
 import { guardarOnboarding, completarOnboarding, getOnboarding } from '@/lib/api';
-import { ChevronLeft, ChevronRight, Check, Loader2, Plus, Trash2, Wallet, Users, Car, HardDrive } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Check, Loader2, Plus, Trash2, Wallet, Users, Car, HardDrive, AlertTriangle } from 'lucide-react';
+import { SUGERENCIAS_FIJOS, PERIODICIDADES_FIJO, etiquetaPeriodicidad, pareceImpuesto, AVISO_IMPUESTO } from '@/lib/utils/gastos-fijos';
 
 const STEPS = [
   'Datos del propietario',
@@ -110,10 +111,10 @@ export default function OnboardingPage() {
     set('asalariados', newAsalariados);
   };
 
-  const addGasto = () => {
+  const addGasto = (sugerencia?: { descripcion: string; periodicidad: string; tipo: string }) => {
     set('gastos_fijos', [
       ...data.gastos_fijos,
-      { descripcion: '', importe: 0, periodicidad: 'MENSUAL', tipo: 'OTRO' }
+      { descripcion: sugerencia?.descripcion ?? '', importe: 0, periodicidad: sugerencia?.periodicidad ?? 'MENSUAL', tipo: sugerencia?.tipo ?? 'OTRO' }
     ]);
   };
 
@@ -148,6 +149,14 @@ export default function OnboardingPage() {
           // Sin email no puede recuperar su contraseña solo: el código va por correo.
           if (!a.email.trim()) return `El email del asalariado ${i + 1} es obligatorio`;
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a.email.trim())) return `El email del asalariado ${i + 1} no es válido`;
+        }
+        return null;
+      case 3:
+        // 2026-12-01: un fijo sin nombre o a 0 € no es un fijo. Antes se
+        // guardaban así y se quedaban en el panel sin poder quitarlos.
+        for (const [i, g] of data.gastos_fijos.entries()) {
+          if (!g.descripcion.trim()) return `Ponle un nombre al gasto fijo ${i + 1}, o quítalo con la papelera.`;
+          if (!(Number(g.importe) > 0)) return `Pon el importe de «${g.descripcion.trim()}» (mayor que 0), o quítalo con la papelera.`;
         }
         return null;
       default:
@@ -474,12 +483,26 @@ export default function OnboardingPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <CardTitle>Gastos Fijos</CardTitle>
-                    <CardDescription>Gastos mensuales (Autónomo, Seguro, Gestoría...)</CardDescription>
-                    <p className="mt-1 text-xs text-zinc-500">Son los que pagas aunque no trabajes. Es opcional: puedes pulsar Siguiente sin añadir nada.</p>
+                    <CardDescription>Lo que pagas aunque no trabajes (autónomo, seguro, gestoría…)</CardDescription>
+                    <p className="mt-1 text-xs text-zinc-500">Es opcional: puedes pulsar Siguiente sin añadir nada. Después podrás añadir, quitar o dar de baja los que quieras desde Gastos.</p>
                   </div>
-                  <Button type="button" size="sm" variant="outline" onClick={addGasto} className="gap-1 border-zinc-700 text-zinc-400 hover:bg-zinc-800">
-                    <Plus className="h-4 w-4" /> Añadir
+                  <Button type="button" size="sm" variant="outline" onClick={() => addGasto()} className="gap-1 border-zinc-700 text-zinc-400 hover:bg-zinc-800">
+                    <Plus className="h-4 w-4" /> Otro
                   </Button>
+                </div>
+
+                {/* Atajos: pocos a propósito. Cualquier otro, con «Otro». */}
+                <div className="flex flex-wrap gap-2">
+                  {SUGERENCIAS_FIJOS.filter((s) => !data.gastos_fijos.some((g) => g.descripcion === s.descripcion)).map((s) => (
+                    <button
+                      key={s.descripcion}
+                      type="button"
+                      onClick={() => addGasto(s)}
+                      className="inline-flex items-center gap-1 rounded-full border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 transition-colors hover:border-pilot-lime hover:text-pilot-lime"
+                    >
+                      <Plus className="h-3 w-3" /> {s.descripcion}
+                    </button>
+                  ))}
                 </div>
 
                 <div className="space-y-3 max-h-[400px] overflow-y-auto pr-1 font-mono">
@@ -501,37 +524,43 @@ export default function OnboardingPage() {
                         </button>
 
                         <div className="grid grid-cols-12 gap-3 items-center">
-                          <div className="col-span-12 md:col-span-6 space-y-1">
+                          <div className="col-span-12 space-y-1 pr-8">
                             <Input
-                              placeholder="Descripción del gasto..."
+                              placeholder="Nombre del gasto"
+                              aria-label="Nombre del gasto"
                               value={g.descripcion}
                               onChange={(e) => updateGasto(i, { descripcion: e.target.value })}
                               className="h-9 text-xs"
                             />
                           </div>
-                          <div className="col-span-6 md:col-span-3">
+                          <div className="col-span-6">
                             <Input
                               type="number"
-                              placeholder="Importe"
-                              value={g.importe}
+                              inputMode="decimal"
+                              placeholder="Importe €"
+                              aria-label="Importe en euros"
+                              value={g.importe || ''}
                               onChange={(e) => updateGasto(i, { importe: Number(e.target.value) })}
                               className="h-9 text-center text-xs"
                               min={0}
                               step="0.01"
                             />
                           </div>
-                          <div className="col-span-6 md:col-span-3">
+                          <div className="col-span-6">
                             <select
                               className="h-9 w-full rounded border border-zinc-700 bg-zinc-900 px-1 text-center text-[10px] text-zinc-100 focus:border-pilot-lime focus:outline-none"
                               value={g.periodicidad}
                               onChange={(e) => updateGasto(i, { periodicidad: e.target.value })}
                             >
-                              <option value="MENSUAL">Mes</option>
-                              <option value="TRIMESTRAL">Trim</option>
-                              <option value="ANUAL">Año</option>
+                              {PERIODICIDADES_FIJO.map((p) => <option key={p.valor} value={p.valor}>{p.etiqueta}</option>)}
                             </select>
                           </div>
                         </div>
+                        {pareceImpuesto(g.descripcion) && (
+                          <p className="mt-3 flex items-start gap-2 font-sans text-xs text-amber-200">
+                            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {AVISO_IMPUESTO}
+                          </p>
+                        )}
                       </div>
                     ))
                   )}
@@ -594,7 +623,7 @@ export default function OnboardingPage() {
                       </div>
                       <div className="space-y-2">
                         {data.gastos_fijos.map((g, i) => (
-                          <SummaryRow key={i} label={g.descripcion || 'Sin descripción'} value={`${g.importe}€ / ${g.periodicidad.toLowerCase()}`} />
+                          <SummaryRow key={i} label={g.descripcion || 'Sin descripción'} value={`${g.importe} € ${etiquetaPeriodicidad(g.periodicidad)}`} />
                         ))}
                       </div>
                     </div>

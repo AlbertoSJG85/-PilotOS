@@ -45,3 +45,14 @@ const NOMBRE_MANTENIMIENTO: Record<string, string> = {
 export function nombreMantenimiento(nombre: string): string {
   return NOMBRE_MANTENIMIENTO[nombre] ?? nombre;
 }
+
+/**
+ * Obligaciones con Hacienda que viven en el calendario de mantenimientos
+ * (2026-12-01). Se enseñan aparte, tras una línea, y no se ofrecen al apuntar
+ * un gasto de mantenimiento del coche.
+ */
+const MANTENIMIENTOS_IMPUESTO = new Set(['Impuestos trimestrales (IGIC/IRPF)', 'Presentacion de renta anual']);
+
+export function esMantenimientoImpuesto(nombreCatalogo: string): boolean {
+  return MANTENIMIENTOS_IMPUESTO.has(nombreCatalogo);
+}

@@ -160,6 +160,10 @@ export interface GastoFijo {
   importe: number;
   periodicidad: string;
   activo: boolean;
+  /** Primer día en que cuenta. null = desde siempre. */
+  fecha_inicio?: string | null;
+  /** Dado de baja: cuenta hasta ese mes incluido. */
+  fecha_baja?: string | null;
   vehiculo?: { matricula: string };
 }
 

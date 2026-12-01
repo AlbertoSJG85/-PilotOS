@@ -48,11 +48,15 @@ async function limpiar() {
     await prisma.anomalia.deleteMany({});
     await prisma.calculoParte.deleteMany({});
     await prisma.documentoEnlace.deleteMany({});
+    await prisma.documentoHistorial.deleteMany({});
     await prisma.documento.deleteMany({});
     await prisma.parteDiario.deleteMany({});
     await prisma.aviso.deleteMany({});
     await prisma.mantenimientoVehiculo.deleteMany({});
     await prisma.configuracionEconomica.deleteMany({});
+    // 2026-12-01: faltaba. Con un taxi de más en la demo (0001TIA/0002TIA),
+    // el enganche taxi↔conductor impedía borrar los vehículos.
+    await prisma.vehiculoConductor.deleteMany({});
     await prisma.vehiculo.deleteMany({});
     await prisma.conductor.deleteMany({});
     await prisma.cliente.deleteMany({});

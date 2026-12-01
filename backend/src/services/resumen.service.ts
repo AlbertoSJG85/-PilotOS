@@ -58,17 +58,58 @@ function vecesPorAnio(periodicidad: string): number {
  * seguro de 780 € al año son 65 € al mes), para que no aparezca un mes con
  * 780 € y once meses a cero.
  */
+export interface FijoComputable {
+    importe: Decimal | number;
+    periodicidad: string;
+    /** Primer día en que cuenta. null/ausente = desde siempre. */
+    fecha_inicio?: Date | null;
+    /** Dado de baja: cuenta hasta ese mes incluido. null/ausente = vigente. */
+    fecha_baja?: Date | null;
+}
+
+function claveMes(d: Date): number {
+    return d.getUTCFullYear() * 12 + d.getUTCMonth();
+}
+
+/**
+ * ¿Cuenta este fijo en el mes `mes`? (2026-12-01)
+ *
+ * Un fijo nuevo (la cuota del coche que se compra en diciembre) no puede
+ * restar en los meses de antes, y uno dado de baja deja de restar después del
+ * mes de la baja, pero lo que ya se pagó antes sigue contando: era real.
+ */
+export function fijoVigenteEnMes(f: FijoComputable, mes: Date): boolean {
+    const m = claveMes(mes);
+    if (f.fecha_inicio && claveMes(f.fecha_inicio) > m) return false;
+    if (f.fecha_baja && claveMes(f.fecha_baja) < m) return false;
+    return true;
+}
+
+/**
+ * Qué fijos hay que leer de la base de datos para calcular un periodo: los
+ * vigentes y los dados de baja (que cuentan en los meses anteriores a su
+ * baja). Un fijo inactivo SIN fecha de baja es de antes de este cambio y no
+ * cuenta, como hasta ahora.
+ */
+export function filtroFijosComputables(cliente_id: string) {
+    return { cliente_id, OR: [{ activo: true }, { fecha_baja: { not: null } }] };
+}
+
 export function calcularGastosFijosDelPeriodo(
-    fijos: { importe: Decimal | number; periodicidad: string }[],
+    fijos: FijoComputable[],
     desde?: Date,
     hasta?: Date,
 ): number {
-    const meses = (desde && hasta) ? mesesDelRango(desde, hasta).length : 1;
+    const ahora = new Date();
+    const meses = (desde && hasta)
+        ? mesesDelRango(desde, hasta)
+        : [new Date(Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth(), 1))];
 
     return fijos.reduce((acc, f) => {
         const importe = Number(f.importe);
         const equivalenteMensual = (importe * vecesPorAnio(f.periodicidad)) / 12;
-        return acc + equivalenteMensual * meses;
+        const mesesQueCuenta = meses.filter((m) => fijoVigenteEnMes(f, m)).length;
+        return acc + equivalenteMensual * mesesQueCuenta;
     }, 0);
 }
 
@@ -201,7 +242,7 @@ export async function calcularResumen({ cliente_id, desde, hasta }: ResumenInput
     const gastosVariables = gastos.reduce((acc, g) => acc + toNum(g.importe), 0);
 
     // 3. Gastos fijos activos, prorrateados por los dias reales del rango
-    const fijos = await prisma.gastoFijo.findMany({ where: { cliente_id, activo: true } });
+    const fijos = await prisma.gastoFijo.findMany({ where: filtroFijosComputables(cliente_id) });
     const gastosFijosProrrateados = calcularGastosFijosDelPeriodo(fijos, desde, hasta);
 
     // Seguridad Social de los asalariados (F4, regla del 2026-08-11). Es un

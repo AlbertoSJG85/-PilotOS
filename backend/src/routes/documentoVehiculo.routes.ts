@@ -326,4 +326,54 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
     }
 });
 
+/**
+ * DELETE /api/documentos-vehiculo/:id — Borrar un documento (2026-12-01).
+ *
+ * Para la factura que salió mal en la foto: por muchas veces que se vuelva a
+ * leer no va a salir bien, y se quedaba para siempre «pendiente de
+ * confirmar». Solo el dueño, y solo si todavía NO se ha aplicado: uno
+ * aplicado ya creó su gasto y puso al día sus mantenimientos, y borrarlo
+ * dejaría esos efectos sin papel que los respalde. Queda constancia en el
+ * registro de eventos (sin el texto leído, que puede llevar datos personales).
+ */
+router.delete('/:id', requireAuth, requirePatron, async (req: AuthRequest, res: Response) => {
+    try {
+        const doc = await prisma.documento.findUnique({
+            where: { id: req.params.id },
+            include: { vehiculo: { select: { cliente_id: true } } },
+        });
+        if (!doc || !TIPOS_VEHICULO.includes(doc.tipo) || !doc.vehiculo || !isSameTenant(req, doc.vehiculo.cliente_id)) {
+            res.status(404).json({ status: 'FAIL', error: 'not_found' });
+            return;
+        }
+        if (doc.aplicado_at) {
+            res.status(409).json({
+                status: 'FAIL',
+                error: 'documento_aplicado',
+                message: 'Este documento ya se aplicó (creó su gasto o puso al día un mantenimiento). Si el gasto está mal, corrígelo o bórralo en Gastos.',
+            });
+            return;
+        }
+
+        await prisma.$transaction(async (tx) => {
+            await tx.documentoHistorial.deleteMany({ where: { documento_id: doc.id } });
+            await tx.documentoEnlace.deleteMany({ where: { documento_id: doc.id } });
+            await tx.documento.delete({ where: { id: doc.id } });
+            await tx.ledgerEvento.create({
+                data: {
+                    tipo_evento: 'DOCUMENTO_VEHICULO_BORRADO',
+                    source: 'PILOTOS',
+                    dedupe_key: `doc-delete-${doc.id}`,
+                    datos: { documento_id: doc.id, tipo: doc.tipo, estado: doc.estado, url: doc.url, vehiculo_id: doc.vehiculo_id, usuario_id: req.usuario?.id },
+                },
+            });
+        });
+
+        res.json({ status: 'OK' });
+    } catch (err: any) {
+        console.error('[DOC-VEHICULO] Error al borrar:', err.message);
+        res.status(500).json({ status: 'FAIL', error: 'server_error' });
+    }
+});
+
 export default router;

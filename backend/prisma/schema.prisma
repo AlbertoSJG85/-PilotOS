@@ -453,6 +453,11 @@ model GastoFijo {
   importe      Decimal   @db.Decimal(10, 2)
   periodicidad String
   activo       Boolean   @default(true)
+  /// Primer mes en que cuenta (2026-12-01). null = desde siempre (los de antes de este cambio).
+  fecha_inicio DateTime? @db.Date
+  /// Dado de baja: cuenta hasta el mes de esta fecha incluido y deja de contar después.
+  /// Lo de antes de la baja se queda (no es un error, era un gasto real). null = sigue vigente.
+  fecha_baja   DateTime? @db.Date
   created_at   DateTime  @default(now())
   updated_at   DateTime  @updatedAt
   cliente      Cliente   @relation(fields: [cliente_id], references: [id])
