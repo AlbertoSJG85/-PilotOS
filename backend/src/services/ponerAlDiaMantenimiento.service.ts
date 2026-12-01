@@ -12,6 +12,7 @@
  */
 import type { Prisma } from '@prisma/client';
 import { sumarMeses } from '../lib/fechas';
+import { mesesDePeriodicidad } from '../lib/periodicidad';
 
 export async function ponerAlDiaMantenimiento(
     tx: Prisma.TransactionClient,
@@ -19,13 +20,19 @@ export async function ponerAlDiaMantenimiento(
 ): Promise<{ nombre: string } | null> {
     const mant = await tx.mantenimientoVehiculo.findUnique({
         where: { id: params.mantenimientoId },
-        include: { catalogo: true },
+        include: { catalogo: true, vehiculo: { select: { fecha_matriculacion: true } } },
     });
     // Tiene que ser de ESE vehículo: el id llega del navegador.
     if (!mant || mant.vehiculo_id !== params.vehiculoId) return null;
 
     const frecKm = mant.frecuencia_km_personalizada ?? mant.frecuencia_aprendida ?? mant.catalogo.frecuencia_km;
-    const frecMeses = mant.frecuencia_meses_personalizada ?? mant.catalogo.frecuencia_meses;
+    const frecMeses = mesesDePeriodicidad({
+        nombreCatalogo: mant.catalogo.nombre,
+        frecuenciaCatalogo: mant.catalogo.frecuencia_meses,
+        frecuenciaPersonalizada: mant.frecuencia_meses_personalizada,
+        fechaMatriculacion: mant.vehiculo.fecha_matriculacion,
+        fechaRealizacion: params.fecha,
+    });
     const proximoKm = frecKm ? params.km + frecKm : null;
     const proximaFecha = frecMeses ? sumarMeses(params.fecha, frecMeses) : null;
     const tieneRecurrencia = proximoKm !== null || proximaFecha !== null;

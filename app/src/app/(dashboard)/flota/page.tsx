@@ -57,14 +57,19 @@ export default function FlotaPage() {
     try {
       setErrorVehiculo(null);
       if (formVehiculo.id) {
+        const fm = String(formVehiculo.fecha_matriculacion ?? '');
+        if (fm && !/^\d{4}/.test(fm)) {
+          setErrorVehiculo('Indica el año de matriculación (por ejemplo 2018).');
+          return;
+        }
         await updateVehiculo(formVehiculo.id, formVehiculo);
       } else {
         if (!formVehiculo.matricula?.trim() || !formVehiculo.marca?.trim() || !formVehiculo.modelo?.trim()) {
           setErrorVehiculo('Faltan la matrícula, la marca o el modelo.');
           return;
         }
-        if (!formVehiculo.fecha_matriculacion) {
-          setErrorVehiculo('Indica la fecha de matriculación.');
+        if (!/^\d{4}-01-01$/.test(String(formVehiculo.fecha_matriculacion ?? ''))) {
+          setErrorVehiculo('Indica el año de matriculación (por ejemplo 2018).');
           return;
         }
         await createVehiculo({
@@ -166,9 +171,22 @@ export default function FlotaPage() {
                     <option value="AUTOMATICA">Automático</option>
                   </select>
                   <Input type="number" placeholder="KM Actuales" value={formVehiculo.km_actuales || ''} onChange={(e) => setFormVehiculo({ ...formVehiculo, km_actuales: Number(e.target.value) })} />
-                  <Input type="date" placeholder="Fecha Matriculación" value={(formVehiculo.fecha_matriculacion as string) || ''} onChange={(e) => setFormVehiculo({ ...formVehiculo, fecha_matriculacion: e.target.value })} />
                 </>
               )}
+              {/* Solo el año (DT-044): la ITV de un autotaxi depende de la edad del coche. */}
+              <Input
+                type="number"
+                inputMode="numeric"
+                label="Año de matriculación"
+                placeholder="2018"
+                min={1980}
+                max={new Date().getFullYear()}
+                value={((formVehiculo.fecha_matriculacion as string) || '').slice(0, 4)}
+                onChange={(e) => {
+                  const anio = e.target.value.slice(0, 4);
+                  setFormVehiculo({ ...formVehiculo, fecha_matriculacion: anio.length === 4 ? `${anio}-01-01` : anio });
+                }}
+              />
               {errorVehiculo && <p className="text-sm font-medium text-red-400">{errorVehiculo}</p>}
               <div className="flex gap-2">
                 <Button size="sm" onClick={handleSaveVehiculo}>Guardar</Button>

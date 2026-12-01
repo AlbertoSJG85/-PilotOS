@@ -472,3 +472,11 @@ Salió de la reunión de Alberto con una clienta real. Decisiones de Alberto:
 - **Mantenimientos:** el alta y los personalizados nacen **sin** próximo km ni fecha. Antes se daba por hecho que todo se había hecho el día del alta y el panel enseñaba «al día» lo que nadie había configurado. Los impuestos siguen en la lista, al final y tras una línea. Fuera «Cambio de aceite (test)», que una prueba automática dejó en el catálogo global.
 - **Datos existentes:** `backend/scripts/arreglo-2026-12-01-mantenimientos.sql` (nunca hechos, sin seguimiento, sin documento y sin edición manual → sin configurar; quita el de prueba). Se aplica en producción con copia previa, en el mismo despliegue.
 - Migración aditiva `20261201100000_gastos_fijos_vigencia`. Pruebas: `tests/smoke.economia.test.ts`.
+
+## DT-044 · ITV de autotaxi según la edad, y mantenimientos solo por foto o «Modificar» (2026-12-01)
+
+Decisiones de Alberto:
+
+- **ITV de un autotaxi:** hasta 5 años, cada año; con 5 años o más, cada 6 meses. La edad se mira el día en que se pasa la ITV. Solo afecta a «ITV del vehículo»; taxímetro e inspección municipal siguen con su periodicidad. Una sola función, `backend/src/lib/periodicidad.ts`, la usan todos los caminos: foto en la app y por GlorIA (`aplicarDocumentoConfirmado`), «Modificar», el gasto que pone al día y la vista previa del lector. Si el dueño fijó su propia periodicidad, manda la suya.
+- **Año de matriculación:** obligatorio en el alta (antes no se pedía y se guardaba la fecha del alta) y editable en Flota. No se enseña en otro sitio. Al cambiarlo, se recalcula la próxima ITV ya hecha. Los dos taxis de 2018 se corrigieron a mano en producción (registro `VEHICULO_ANIO_CORREGIDO`).
+- **Mantenimientos:** cada uno tiene dos acciones, **Subir foto** (el mismo lector de Documentos y GlorIA, se confirma ahí mismo, y si hay importe registra el gasto) y **Modificar** (solo cuándo se hizo y los km; la periodicidad propia y «no aplica a este coche» van en «Más opciones»). Se quitan «Resolver», que perdía el importe, y el formulario de seis campos. Se mantienen la subida en Documentos y en Nuevo gasto: van al mismo lector.

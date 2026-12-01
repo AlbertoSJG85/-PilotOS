@@ -44,6 +44,8 @@ type OnboardingData = {
   matricula: string;
   marca_modelo: string;
   km_actuales: string;
+  /** Año de matriculación. No se enseña en ningún sitio: la ITV de un autotaxi depende de la edad (DT-044). */
+  anio_matriculacion: string;
   tipo_combustible: string;
   tipo_transmision: string;
   asalariados: Asalariado[];
@@ -61,6 +63,7 @@ const INITIAL: OnboardingData = {
   matricula: '',
   marca_modelo: '',
   km_actuales: '',
+  anio_matriculacion: '',
   tipo_combustible: 'DIESEL',
   tipo_transmision: 'AUTOMATICA',
   asalariados: [],
@@ -141,6 +144,12 @@ export default function OnboardingPage() {
         if (!data.matricula.trim()) return 'La matrícula es obligatoria';
         if (!data.marca_modelo.trim()) return 'Marca y modelo son obligatorios';
         if (!data.km_actuales || Number(data.km_actuales) < 0) return 'Los km actuales son obligatorios';
+        {
+          const anio = Number(data.anio_matriculacion);
+          if (!/^\d{4}$/.test(data.anio_matriculacion) || anio < 1980 || anio > new Date().getFullYear()) {
+            return 'Escribe el año de matriculación del coche (por ejemplo 2018). Lo pone en el permiso de circulación.';
+          }
+        }
         return null;
       case 2:
         for (const [i, a] of data.asalariados.entries()) {
@@ -182,6 +191,7 @@ export default function OnboardingPage() {
         matricula: data.matricula || undefined,
         marca_modelo: data.marca_modelo || undefined,
         km_actuales: data.km_actuales ? Number(data.km_actuales) : undefined,
+        fecha_matriculacion: data.anio_matriculacion ? `${data.anio_matriculacion}-01-01` : undefined,
         tipo_combustible: data.tipo_combustible || undefined,
         tipo_transmision: data.tipo_transmision || undefined,
         asalariados: data.asalariados,
@@ -345,13 +355,29 @@ export default function OnboardingPage() {
                   />
                 </div>
                 <p className="mt-1 text-xs text-zinc-500">Matrícula: la que va en el coche. Km actuales: los kilómetros que marca ahora el cuentakilómetros.</p>
-                <Input
-                  label="Marca y modelo del coche *"
-                  placeholder="Toyota Corolla"
-                  value={data.marca_modelo}
-                  onChange={(e) => set('marca_modelo', e.target.value)}
-                  required
-                />
+                <div className="grid grid-cols-3 gap-4">
+                  <div className="col-span-2">
+                    <Input
+                      label="Marca y modelo del coche *"
+                      placeholder="Toyota Corolla"
+                      value={data.marca_modelo}
+                      onChange={(e) => set('marca_modelo', e.target.value)}
+                      required
+                    />
+                  </div>
+                  <Input
+                    label="Año matriculación *"
+                    type="number"
+                    inputMode="numeric"
+                    placeholder="2018"
+                    value={data.anio_matriculacion}
+                    onChange={(e) => set('anio_matriculacion', e.target.value.slice(0, 4))}
+                    required
+                    min={1980}
+                    max={new Date().getFullYear()}
+                  />
+                </div>
+                <p className="-mt-2 text-xs text-zinc-500">El año lo pone en el permiso de circulación. Sirve para calcular cada cuánto te toca la ITV.</p>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="block text-sm font-medium text-zinc-300">Tipo Combustible</label>

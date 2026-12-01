@@ -3,6 +3,9 @@ import { prisma } from '../lib/prisma';
 import { requireAuth, requireClienteContext, requirePatron, isSameTenant, AuthRequest } from '../middleware/auth.middleware';
 import { sincronizarCantidadVehiculos } from '../services/billing-sync.service';
 
+import { mesesDePeriodicidad, NOMBRE_ITV_VEHICULO } from '../lib/periodicidad';
+import { sumarMeses } from '../lib/fechas';
+
 const router = Router();
 
 router.get('/', requireAuth, requireClienteContext, async (req: AuthRequest, res: Response) => {
@@ -67,16 +70,52 @@ router.patch('/:id', requireAuth, requirePatron, async (req: AuthRequest, res: R
             res.status(404).json({ status: 'FAIL', error: 'not_found' }); return;
         }
         const { matricula, marca, modelo, tipo_combustible, tipo_transmision, activo } = req.body;
-        const vehiculo = await prisma.vehiculo.update({
-            where: { id: req.params.id },
-            data: { 
-                ...(matricula && { matricula }), 
-                ...(marca && { marca }), 
-                ...(modelo && { modelo }), 
-                ...(tipo_combustible && { tipo_combustible }), 
-                ...(tipo_transmision && { tipo_transmision }),
-                ...(activo !== undefined && { activo })
-            },
+        // Año de matriculación (DT-044). Se acepta 'YYYY' o una fecha; se guarda el 1 de enero si solo hay año.
+        let fechaMatriculacion: Date | undefined;
+        if (req.body.fecha_matriculacion !== undefined && req.body.fecha_matriculacion !== null && req.body.fecha_matriculacion !== '') {
+            const txt = String(req.body.fecha_matriculacion);
+            const anio = Number(txt.slice(0, 4));
+            if (!/^\d{4}/.test(txt) || anio < 1980 || anio > new Date().getUTCFullYear()) {
+                res.status(400).json({ status: 'FAIL', error: 'anio_matriculacion_invalido', message: 'Año de matriculación no válido.' }); return;
+            }
+            fechaMatriculacion = /^\d{4}$/.test(txt) ? new Date(Date.UTC(anio, 0, 1)) : new Date(txt);
+        }
+        const vehiculo = await prisma.$transaction(async (tx) => {
+            const v = await tx.vehiculo.update({
+                where: { id: req.params.id },
+                data: {
+                    ...(matricula && { matricula }),
+                    ...(marca && { marca }),
+                    ...(modelo && { modelo }),
+                    ...(tipo_combustible && { tipo_combustible }),
+                    ...(tipo_transmision && { tipo_transmision }),
+                    ...(activo !== undefined && { activo }),
+                    ...(fechaMatriculacion && { fecha_matriculacion: fechaMatriculacion }),
+                },
+            });
+            // Con otro año, la próxima ITV ya hecha puede cambiar (cada año / cada 6 meses).
+            if (fechaMatriculacion) {
+                const itvs = await tx.mantenimientoVehiculo.findMany({
+                    where: { vehiculo_id: v.id, catalogo: { nombre: NOMBRE_ITV_VEHICULO }, ultima_ejecucion_fecha: { not: null } },
+                    include: { catalogo: true },
+                });
+                for (const m of itvs) {
+                    const meses = mesesDePeriodicidad({
+                        nombreCatalogo: m.catalogo.nombre,
+                        frecuenciaCatalogo: m.catalogo.frecuencia_meses,
+                        frecuenciaPersonalizada: m.frecuencia_meses_personalizada,
+                        fechaMatriculacion,
+                        fechaRealizacion: m.ultima_ejecucion_fecha!,
+                    });
+                    if (meses) {
+                        await tx.mantenimientoVehiculo.update({
+                            where: { id: m.id },
+                            data: { proxima_fecha: sumarMeses(m.ultima_ejecucion_fecha!, meses), ultimo_nivel_aviso_dias: null },
+                        });
+                    }
+                }
+            }
+            return v;
         });
         res.json({ status: 'OK', data: vehiculo });
         if (activo !== undefined) {

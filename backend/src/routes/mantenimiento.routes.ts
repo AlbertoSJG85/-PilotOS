@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { requireAuth, requirePatron, requireClienteContext, isSameTenant, AuthRequest } from '../middleware/auth.middleware';
 import { sumarMeses } from '../lib/fechas';
+import { mesesDePeriodicidad } from '../lib/periodicidad';
 import { resolverPreferenciasAvisos } from '../services/mantenimientoAlertas.service';
 
 const router = Router();
@@ -189,8 +190,14 @@ router.post('/:id/resolver', requireAuth, requirePatron, async (req: AuthRequest
 
         const km = km_ejecucion || mant.vehiculo.km_actuales;
         const frecKm = mant.frecuencia_km_personalizada || mant.frecuencia_aprendida || mant.catalogo.frecuencia_km;
-        const frecMeses = mant.frecuencia_meses_personalizada || mant.catalogo.frecuencia_meses;
         const fechaEjecucion = fecha_factura ? new Date(fecha_factura) : new Date();
+        const frecMeses = mesesDePeriodicidad({
+            nombreCatalogo: mant.catalogo.nombre,
+            frecuenciaCatalogo: mant.catalogo.frecuencia_meses,
+            frecuenciaPersonalizada: mant.frecuencia_meses_personalizada,
+            fechaMatriculacion: mant.vehiculo.fecha_matriculacion,
+            fechaRealizacion: fechaEjecucion,
+        });
 
         const proximoKm = frecKm ? km + frecKm : null;
         const proximaFecha = frecMeses ? sumarMeses(fechaEjecucion, frecMeses) : null;
@@ -286,9 +293,9 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
         } = req.body;
 
         const updated = await prisma.$transaction(async (tx) => {
-            const current = await tx.mantenimientoVehiculo.findUnique({ 
+            const current = await tx.mantenimientoVehiculo.findUnique({
                 where: { id: req.params.id },
-                include: { catalogo: true }
+                include: { catalogo: true, vehiculo: { select: { fecha_matriculacion: true } } },
             });
             if (!current) throw new Error('not_found');
 
@@ -309,8 +316,14 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
             // Recalcular Fecha si cambia frecuencia o última ejecución y NO se manda próxima fecha explícita
             if (proxima_fecha === undefined && (frecuencia_meses_personalizada !== undefined || ultima_ejecucion_fecha !== undefined)) {
                 const uFecha = ultima_ejecucion_fecha !== undefined ? (ultima_ejecucion_fecha ? new Date(ultima_ejecucion_fecha) : null) : current.ultima_ejecucion_fecha;
-                const fMeses = frecuencia_meses_personalizada !== undefined ? frecuencia_meses_personalizada : 
-                              (current.frecuencia_meses_personalizada || current.catalogo.frecuencia_meses);
+                // DT-044: la misma cuenta que la foto y GlorIA (ITV de autotaxi según edad).
+                const fMeses = uFecha ? mesesDePeriodicidad({
+                    nombreCatalogo: current.catalogo.nombre,
+                    frecuenciaCatalogo: current.catalogo.frecuencia_meses,
+                    frecuenciaPersonalizada: frecuencia_meses_personalizada !== undefined ? frecuencia_meses_personalizada : current.frecuencia_meses_personalizada,
+                    fechaMatriculacion: current.vehiculo.fecha_matriculacion,
+                    fechaRealizacion: uFecha,
+                }) : null;
                 
                 if (uFecha != null && fMeses != null) {
                     newProximaFecha = sumarMeses(uFecha, fMeses);

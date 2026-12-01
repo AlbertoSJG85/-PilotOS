@@ -24,6 +24,7 @@
  * dato: si el OCR no encuentra un campo, la persona lo escribe y ya está.
  */
 import { nombreMantenimiento } from '../lib/nombreMantenimiento';
+import { mesesDePeriodicidad } from '../lib/periodicidad';
 import crypto from 'crypto';
 import { prisma } from '../lib/prisma';
 import { analizarImagen, extraerTextoImagen, normalizarNumerosOcr } from './ocr.service';
@@ -546,7 +547,17 @@ async function completarVigencia(propuesta: PropuestaDocumento, vehiculoId: stri
             });
             const catalogo = mv?.catalogo
                 ?? await prisma.mantenimientoCatalogo.findFirst({ where: { nombre, activo: true } });
-            const meses = mv?.frecuencia_meses_personalizada ?? catalogo?.frecuencia_meses ?? null;
+            // DT-044: la misma cuenta que al confirmar (ITV de autotaxi según edad).
+            const vehiculo = await prisma.vehiculo.findUnique({ where: { id: vehiculoId }, select: { fecha_matriculacion: true } });
+            const [d, m, a] = (propuesta.fecha ?? '').split('/').map(Number);
+            const fechaDoc = d && m && a ? new Date(Date.UTC(a, m - 1, d)) : new Date();
+            const meses = mesesDePeriodicidad({
+                nombreCatalogo: nombre,
+                frecuenciaCatalogo: catalogo?.frecuencia_meses,
+                frecuenciaPersonalizada: mv?.frecuencia_meses_personalizada,
+                fechaMatriculacion: vehiculo?.fecha_matriculacion,
+                fechaRealizacion: fechaDoc,
+            });
             if (!meses) continue;
             propuesta.vigencia_meses = meses;
             if (propuesta.fecha && !propuesta.valida_hasta) {

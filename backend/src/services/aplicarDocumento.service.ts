@@ -25,6 +25,7 @@ import { nombreMantenimiento } from '../lib/nombreMantenimiento';
 import path from 'path';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
+import { mesesDePeriodicidad } from '../lib/periodicidad';
 
 export interface DatosDocumentoConfirmados {
     /** DD/MM/YYYY — fecha del documento (inspección o emisión de la factura). */
@@ -165,7 +166,14 @@ export async function aplicarDocumentoConfirmado(
             }
 
             const frecKm = mant.frecuencia_km_personalizada ?? mant.frecuencia_aprendida ?? mant.catalogo.frecuencia_km;
-            const frecMeses = mant.frecuencia_meses_personalizada ?? mant.catalogo.frecuencia_meses;
+            // DT-044: misma cuenta en todos los caminos (ITV de autotaxi según edad).
+            const frecMeses = mesesDePeriodicidad({
+                nombreCatalogo: mant.catalogo.nombre,
+                frecuenciaCatalogo: mant.catalogo.frecuencia_meses,
+                frecuenciaPersonalizada: mant.frecuencia_meses_personalizada,
+                fechaMatriculacion: doc.vehiculo.fecha_matriculacion,
+                fechaRealizacion: fechaDoc,
+            });
 
             // La periodicidad del catálogo manda cuando existe: se calcula
             // desde la fecha del documento (2026-08-13, C-071 — antes era al
