@@ -19,6 +19,7 @@ import { clienteTieneFeaturePro } from '../middleware/billing-access.middleware'
 import { conCandado } from './job-lease.service';
 import { purgarBorradoresWhatsapp } from './borradorWhatsapp.service';
 import { sincronizarPartners } from './partners.service';
+import { enviarRecordatoriosPrimerosPasos } from './recordatorioPrimerosPasos.service';
 
 const TIMEZONE = 'Atlantic/Canary';
 
@@ -150,6 +151,12 @@ export function iniciarScheduler(): SchedulerHandle {
     }, 30_000);
     arranquePartners.unref?.();
 
+    // Cada día a las 10:00 — recordatorio de primeros pasos a los 3 días del alta (2026-12-01)
+    const tareaRecordatorio = cron.schedule('0 10 * * *', () => {
+        conCandado(prisma, 'recordatorio-primeros-pasos', TTL_CANDADO_SEGUNDOS, async () => { await enviarRecordatoriosPrimerosPasos(); });
+    }, { timezone: TIMEZONE });
+    console.log(`  ✅ Recordatorio de primeros pasos: diario a las 10:00 (${TIMEZONE})`);
+
     // Run immediately on startup in development
     if (process.env.NODE_ENV === 'development') {
         console.log('  🔄 [DEV] Ejecutando verificación inicial...');
@@ -161,6 +168,7 @@ export function iniciarScheduler(): SchedulerHandle {
             tareaMantenimientos.stop();
             tareaPurga.stop();
             tareaPartners.stop();
+            tareaRecordatorio.stop();
             clearTimeout(arranquePartners);
             console.log('⏰ [Scheduler] Tareas programadas detenidas.');
         },

@@ -56,6 +56,19 @@ function pasos(lista: string[]): string {
     return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 8px;">${filas}</table>`;
 }
 
+/** Lista de lo que hace PilotOS: título en blanco y una línea de explicación (2026-12-01). */
+function ventajas(lista: { titulo: string; texto: string }[]): string {
+    const filas = lista.map((v) => `<tr>
+<td width="28" valign="top" style="padding:2px 0 14px;font-family:${FUENTE};font-size:16px;line-height:22px;color:${AMARILLO};">&#10003;</td>
+<td valign="top" style="padding:0 0 14px;font-family:${FUENTE};font-size:15px;line-height:22px;color:#E8E8E8;"><strong style="color:#FFFFFF;">${v.titulo}</strong><br>${v.texto}</td>
+</tr>`).join('');
+    return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 8px;">${filas}</table>`;
+}
+
+function subtitulo(texto: string): string {
+    return `<h2 style="margin:8px 0 14px;font-family:${FUENTE};font-size:17px;line-height:24px;color:${AMARILLO};">${texto}</h2>`;
+}
+
 function marco(titulo: string, contenido: string, pie: string): string {
     return `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>${escaparHtml(titulo)}</title></head>
@@ -117,6 +130,38 @@ const PASOS_ENTRADA_TEXTO = [
     '3. Si es tu primera vez, te enviaremos un código a este correo. Escríbelo y elige tu contraseña.',
 ];
 
+/**
+ * Lo que PilotOS hace por el dueño (2026-12-01, pedido por Alberto: que la
+ * bienvenida explique qué puede hacer y lo fácil que es). Mensaje de NexOS:
+ * lo hace solo y tú supervisas. Todo lo que dice funciona hoy; no se inventan
+ * cifras de ahorro.
+ */
+const VENTAJAS_PATRON = [
+    { titulo: 'El parte del día, en un minuto desde el móvil', texto: 'Haces la foto al ticket del taxímetro y PilotOS lo lee solo.' },
+    { titulo: 'Tus números claros, sin hacer cuentas', texto: 'Bruto, combustible, tu reparto, gastos y lo que te queda de beneficio, de un vistazo.' },
+    { titulo: 'La ITV y los mantenimientos, vigilados', texto: 'Subes la foto del papel y PilotOS te avisa cuando toca.' },
+    { titulo: 'Si tienes asalariado', texto: 'Ves lo que genera y lo que le corresponde, y te avisa si un parte no cuadra.' },
+    { titulo: 'También por WhatsApp', texto: 'Mándale a GlorIA la foto de una factura y se apunta sola.' },
+];
+
+const PRIMEROS_PASOS_PATRON = [
+    'Entra y elige tu contraseña.',
+    'Añade tus gastos fijos (autónomo, seguro, gestoría…) en <strong style="color:#FFFFFF;">Gastos</strong>.',
+    'Sube la foto de tu ITV en <strong style="color:#FFFFFF;">Mantenimientos</strong>.',
+];
+
+const PRIMEROS_PASOS_PATRON_TEXTO = [
+    '1. Entra y elige tu contraseña.',
+    '2. Añade tus gastos fijos (autónomo, seguro, gestoría…) en Gastos.',
+    '3. Sube la foto de tu ITV en Mantenimientos.',
+];
+
+const PASOS_PARTE_ASALARIADO = [
+    'Al acabar el turno, abre PilotOS en el móvil.',
+    'Haz la foto al ticket del taxímetro: PilotOS lo lee solo.',
+    'Revisa y envía. Tu responsable lo ve al momento.',
+];
+
 /** Bienvenida al propietario al terminar su alta. */
 export function plantillaBienvenidaPatron(datos: {
     nombre: string;
@@ -130,11 +175,15 @@ export function plantillaBienvenidaPatron(datos: {
         : '';
     const html = marco(
         `Bienvenido a PilotOS, ${escaparHtml(nombre)}`,
-        parrafo('Tu cuenta y tu vehículo ya están creados. Desde PilotOS controlas partes, gastos, documentos y mantenimientos de un vistazo.')
+        parrafo('Tu cuenta y tu vehículo ya están creados. PilotOS hace el trabajo de papeles y cuentas por ti; tú solo lo supervisas.')
         + boton('Entrar en PilotOS', `${url}/login`)
         + parrafo(`Tu teléfono de acceso es <strong style="color:#FFFFFF;">${escaparHtml(datos.telefono)}</strong>. Así entras:`)
         + pasos(PASOS_ENTRADA)
-        + equipo,
+        + equipo
+        + subtitulo('Lo que PilotOS hace por ti')
+        + ventajas(VENTAJAS_PATRON)
+        + subtitulo('Para empezar, 5 minutos')
+        + pasos(PRIMEROS_PASOS_PATRON),
         'Has recibido este correo porque se ha creado una cuenta de PilotOS con este email.',
     );
     return {
@@ -148,6 +197,12 @@ export function plantillaBienvenidaPatron(datos: {
             ...(datos.asalariados.length > 0
                 ? ['', `Has dado de alta a ${datos.asalariados.join(', ')}. Cada uno recibirá su propio correo de bienvenida.`]
                 : []),
+            '',
+            'LO QUE PILOTOS HACE POR TI',
+            ...VENTAJAS_PATRON.map((v) => `- ${v.titulo}. ${v.texto}`),
+            '',
+            'PARA EMPEZAR, 5 MINUTOS',
+            ...PRIMEROS_PASOS_PATRON_TEXTO,
             '',
             '— PilotOS',
         ].join('\n'),
@@ -170,6 +225,8 @@ export function plantillaBienvenidaAsalariado(datos: {
         + boton('Entrar en PilotOS', `${url}/login`)
         + parrafo(`Tu teléfono de acceso es <strong style="color:#FFFFFF;">${escaparHtml(datos.telefono)}</strong>. Así entras:`)
         + pasos(PASOS_ENTRADA)
+        + subtitulo('Así de fácil es tu parte')
+        + pasos(PASOS_PARTE_ASALARIADO)
         + `<p style="margin:0;font-size:13px;line-height:20px;color:${GRIS};">Si no esperabas este correo, ignóralo o avisa a ${escaparHtml(responsable)}.</p>`,
         'Has recibido este correo porque te han dado de alta en PilotOS con este email.',
     );
@@ -182,7 +239,64 @@ export function plantillaBienvenidaAsalariado(datos: {
             `Tu teléfono de acceso es ${datos.telefono}. Así entras en ${url}/login :`,
             ...PASOS_ENTRADA_TEXTO,
             '',
+            'ASÍ DE FÁCIL ES TU PARTE',
+            ...PASOS_PARTE_ASALARIADO.map((p, i) => `${i + 1}. ${p}`),
+            '',
             `Si no esperabas este correo, ignóralo o avisa a ${responsable}.`,
+            '',
+            '— PilotOS',
+        ].join('\n'),
+        html,
+    };
+}
+
+// ─── Recordatorio de primeros pasos (2026-12-01) ─────────────────────────────
+// A los 3 días del alta, solo con lo que el dueño todavía no ha hecho. Si ya lo
+// ha hecho todo, no se manda nada (ver recordatorioPrimerosPasos.service.ts).
+
+export type PasoPendiente = 'parte' | 'fijos' | 'itv';
+
+const PASOS_PENDIENTES: Record<PasoPendiente, { titulo: string; texto: string; textoPlano: string }> = {
+    parte: {
+        titulo: 'Haz tu primer parte',
+        texto: 'Desde el móvil, al acabar el turno: la foto al ticket del taxímetro y PilotOS lo lee solo.',
+        textoPlano: 'Haz tu primer parte: desde el móvil, al acabar el turno, la foto al ticket del taxímetro y PilotOS lo lee solo.',
+    },
+    fijos: {
+        titulo: 'Añade tus gastos fijos',
+        texto: 'Autónomo, seguro, gestoría, la cuota del coche… En <strong style="color:#FFFFFF;">Gastos → Fijos</strong>. Sin ellos, tu beneficio sale más alto de lo que es.',
+        textoPlano: 'Añade tus gastos fijos (autónomo, seguro, gestoría, la cuota del coche…) en Gastos > Fijos. Sin ellos, tu beneficio sale más alto de lo que es.',
+    },
+    itv: {
+        titulo: 'Sube la foto de tu ITV',
+        texto: 'En <strong style="color:#FFFFFF;">Mantenimientos</strong>, pulsa «Subir foto» en la ITV. PilotOS calcula la próxima y te avisa cuando toque.',
+        textoPlano: 'Sube la foto de tu ITV: en Mantenimientos, pulsa «Subir foto» en la ITV. PilotOS calcula la próxima y te avisa cuando toque.',
+    },
+};
+
+export function plantillaRecordatorioPrimerosPasos(datos: { nombre: string; pendientes: PasoPendiente[] }): CorreoPlantilla {
+    const url = urlApp();
+    const nombre = datos.nombre.trim() || 'propietario';
+    const lista = datos.pendientes.map((p) => PASOS_PENDIENTES[p]);
+    const cuantos = lista.length === 1 ? 'Te queda una cosa' : `Te quedan ${lista.length} cosas`;
+    const html = marco(
+        `${escaparHtml(nombre)}, tu PilotOS está casi listo`,
+        parrafo(`${cuantos} para que PilotOS trabaje por ti. Son cinco minutos:`)
+        + ventajas(lista.map((p) => ({ titulo: p.titulo, texto: p.texto })))
+        + boton('Entrar en PilotOS', `${url}/login`)
+        + `<p style="margin:0;font-size:13px;line-height:20px;color:${GRIS};">Entras con tu teléfono. Si no recuerdas la contraseña, en la pantalla de entrada pulsa «He olvidado mi contraseña».</p>`,
+        'Te escribimos una sola vez, unos días después de darte de alta en PilotOS.',
+    );
+    return {
+        asunto: 'Tu PilotOS está casi listo',
+        cuerpo: [
+            `Hola ${nombre},`,
+            '',
+            `${cuantos} para que PilotOS trabaje por ti. Son cinco minutos:`,
+            '',
+            ...lista.map((p) => `- ${p.textoPlano}`),
+            '',
+            `Entra en ${url}/login con tu teléfono.`,
             '',
             '— PilotOS',
         ].join('\n'),
