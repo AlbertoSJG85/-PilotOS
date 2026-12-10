@@ -18,6 +18,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { UserPlus, Plus, Trash2, UserMinus, RotateCcw, AlertTriangle, CheckCircle2, Pencil } from 'lucide-react';
 import { Card, Badge, Button, Input, Skeleton } from '@/components/ui';
 import { getUsuarios, createConductor, updateConductor, assignVehiculoConductor } from '@/lib/api';
+import { actualizarTieneAsalariados } from '@/lib/auth';
 import { notaFacturacion, useAccesoPilotOS } from '@/components/features/acceso-pilotos';
 import type { ModeloReparto } from '@/lib/api';
 import { ApiError } from '@/lib/api/fetcher';
@@ -141,6 +142,9 @@ export function ConductoresFlota({
     try {
       const r = await getUsuarios({ incluirInactivos: true });
       setConductores(r.data ?? []);
+      // Lo que se acaba de dar de alta o de baja se nota ya en el panel y los
+      // informes, sin tener que volver a iniciar sesión.
+      actualizarTieneAsalariados((r.data ?? []).some((c) => c.activo && !c.es_patron));
       setErrorCarga(null);
     } catch (err) {
       setErrorCarga(mensajeDe(err, 'No se pudieron cargar los conductores.'));

@@ -38,6 +38,20 @@ export interface DetallePersona {
   seguridad_social: number;
   percibe: number;
   para_el_patron: number;
+  activo?: boolean;
+  cuenta_activada?: boolean;
+}
+
+/**
+ * En qué punto está (2026-12-10). Antes un asalariado recién dado de alta no
+ * salía hasta su primer parte, y el dueño no podía saber si le faltaba
+ * activar la cuenta o simplemente no había trabajado.
+ */
+function estadoDe(a: DetallePersona): { texto: string; tono: string } | null {
+  if (a.activo === false) return { texto: 'Dado de baja · salen los partes que hizo en este periodo', tono: 'text-zinc-500' };
+  if (a.cuenta_activada === false) return { texto: 'Pendiente de activar su cuenta · le enviamos un código a su correo', tono: 'text-amber-400' };
+  if (a.partes === 0) return { texto: 'Aún no ha enviado partes en este periodo', tono: 'text-zinc-500' };
+  return null;
 }
 
 export function ViasPanel({ asalariados }: { asalariados: DetallePersona[] }) {
@@ -47,6 +61,7 @@ export function ViasPanel({ asalariados }: { asalariados: DetallePersona[] }) {
     <div className="mb-8 space-y-6">
       {asalariados.map((a) => {
         const pctDatafono = a.bruto > 0 ? Math.round((a.datafono / a.bruto) * 100) : 0;
+        const estado = estadoDe(a);
 
         return (
           <section key={a.conductor_id}>
@@ -56,6 +71,7 @@ export function ViasPanel({ asalariados }: { asalariados: DetallePersona[] }) {
                 {a.partes} {a.partes === 1 ? 'parte' : 'partes'} en el periodo
               </span>
             </div>
+            {estado && <p className={`-mt-1 mb-3 text-xs ${estado.tono}`}>{estado.texto}</p>}
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <StatCard
@@ -98,7 +114,7 @@ export function ViasPanel({ asalariados }: { asalariados: DetallePersona[] }) {
               <StatCard
                 title="Su efectivo"
                 value={formatCurrency(a.efectivo)}
-                subtitle={`${100 - pctDatafono}% · lo que entrega en mano`}
+                subtitle={a.bruto > 0 ? `${100 - pctDatafono}% · lo que entrega en mano` : 'Lo que entrega en mano'}
                 icon={Banknote}
               />
             </div>

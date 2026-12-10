@@ -7,7 +7,7 @@ import { useSearchParams } from 'next/navigation';
 import { PageHeader } from '@/components/layout';
 import { StatCard, Card, Badge, Skeleton, Button } from '@/components/ui';
 import { getPartes, getResumenDashboard, getVehiculos, getAnomalias, getMantenimientosProximos, marcarAnomaliaRevisada } from '@/lib/api';
-import { getSessionUser } from '@/lib/auth';
+import { getSessionUser, actualizarTieneAsalariados } from '@/lib/auth';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { DollarSign, Fuel, TrendingUp, Wrench, Wallet, AlertTriangle, ArrowRight, Activity, CalendarDays, FileText, Car, CreditCard, Banknote } from 'lucide-react';
 import type { ParteDiario, Vehiculo, Anomalia, MantenimientoVehiculo } from '@/types';
@@ -91,7 +91,12 @@ function AdminDashboardContent() {
   const pctReparto = totalNeto > 0 ? Math.round((tuReparto / totalNeto) * 100) : null;
   const totalDatafono = resumen?.datafono ?? 0;
   const totalEfectivo = resumen?.efectivo_estimado ?? 0;
-  const tieneAsalariados = getSessionUser()?.tiene_asalariados ?? false;
+  // Lo que dice el servidor ahora manda sobre lo que se guardó al iniciar
+  // sesión: si se dio de alta o de baja a alguien, ya se nota aquí.
+  const tieneAsalariados = resumen?.tiene_asalariados ?? getSessionUser()?.tiene_asalariados ?? false;
+  useEffect(() => {
+    if (resumen?.tiene_asalariados !== undefined) actualizarTieneAsalariados(resumen.tiene_asalariados);
+  }, [resumen?.tiene_asalariados]);
   // Porcentajes para la barra proporcional. Si no hay bruto, dejamos 50/50
   // sin pintar nada (la card mostrará 0/0).
   const pctDatafono = totalBruto > 0 ? Math.round((totalDatafono / totalBruto) * 100) : 0;

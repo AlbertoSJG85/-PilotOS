@@ -56,6 +56,17 @@ export function setSession(user: SessionUser): void {
 }
 
 /**
+ * Pone al día si el cliente tiene asalariados (2026-12-10). Antes solo se
+ * fijaba al iniciar sesión: tras dar de alta o de baja a un asalariado, el
+ * panel y los informes seguían como estaban hasta volver a entrar.
+ */
+export function actualizarTieneAsalariados(valor: boolean): void {
+  const user = getSessionUser();
+  if (!user || user.tiene_asalariados === valor) return;
+  setSession({ ...user, tiene_asalariados: valor });
+}
+
+/**
  * Cierra la sesion.
  *
  * PIL-03: avisa al servidor ANTES de borrar nada en local. Antes esto solo

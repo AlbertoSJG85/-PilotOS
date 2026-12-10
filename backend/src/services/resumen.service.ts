@@ -23,6 +23,7 @@ import { Decimal } from '@prisma/client/runtime/library';
 import { prisma } from '../lib/prisma';
 import { ESTADOS_COMPUTABLES } from './retencionParte.service';
 import { calcularSeguridadSocial, mesesDelRango, type DetalleSS } from './seguridadSocial.service';
+import { PLACEHOLDER_PASSWORD_HASHES } from '../lib/password';
 
 const DIAS_POR_ANIO = 365;
 
@@ -156,6 +157,10 @@ export interface DetalleAsalariado {
     percibe: number;
     /** Lo que le queda al dueño del trabajo de esta persona. */
     para_el_patron: number;
+    /** Sigue en la flota. false = dado de baja (sale solo por los partes que hizo). */
+    activo: boolean;
+    /** Ya entró con su contraseña. false = sigue con el código de activación pendiente. */
+    cuenta_activada: boolean;
 }
 
 export interface ResumenOutput {
@@ -178,6 +183,8 @@ export interface ResumenOutput {
     seguridad_social_detalle: DetalleSS[];
     /** Desglose por asalariado: lo que genera, lo que se lleva y lo que te queda. */
     asalariados: DetalleAsalariado[];
+    /** Hay al menos un asalariado activo en la flota, tenga partes o no. */
+    tiene_asalariados: boolean;
     /** Los días que ha conducido el propio dueño. Su importe va íntegro para él. */
     patron: DetalleAsalariado | null;
     beneficio_estimado: number;
@@ -190,6 +197,10 @@ export interface ResumenOutput {
 function toNum(d: Decimal | null | undefined): number {
     if (!d) return 0;
     return Number(d);
+}
+
+function cuentaActivada(hash: string | null | undefined): boolean {
+    return !!hash && !(PLACEHOLDER_PASSWORD_HASHES as readonly string[]).includes(hash);
 }
 
 export async function calcularResumen({ cliente_id, desde, hasta }: ResumenInput): Promise<ResumenOutput> {
@@ -211,7 +222,7 @@ export async function calcularResumen({ cliente_id, desde, hasta }: ResumenInput
         where: wherePartes,
         // El conductor hace falta para separar lo que ha generado cada
         // asalariado: el dueño necesita ver ese lado del negocio aparte.
-        include: { calculo: true, conductor: { include: { usuario: { select: { nombre: true } } } } },
+        include: { calculo: true, conductor: { include: { usuario: { select: { nombre: true, password_hash: true } } } } },
     });
 
     let bruto = 0, datafono = 0, combustible = 0, neto = 0;
@@ -272,6 +283,8 @@ export async function calcularResumen({ cliente_id, desde, hasta }: ResumenInput
             es_patron: p.conductor.es_patron,
             partes: 0, bruto: 0, combustible: 0, datafono: 0, efectivo: 0, neto_generado: 0,
             reparto: 0, seguridad_social: 0, percibe: 0, para_el_patron: 0,
+            activo: p.conductor.activo,
+            cuenta_activada: cuentaActivada(p.conductor.usuario?.password_hash),
         };
         acumulado.partes += 1;
         acumulado.bruto += toNum(p.ingreso_bruto);
@@ -285,6 +298,40 @@ export async function calcularResumen({ cliente_id, desde, hasta }: ResumenInput
         acumulado.para_el_patron += toNum(p.calculo?.parte_patron) - toNum(p.calculo?.descuento_ss);
         porAsalariado.set(id, acumulado);
     }
+
+    // Los asalariados activos SIN partes en el periodo también salen
+    // (2026-12-10). Antes el bloque se construía solo con los partes, así que
+    // uno recién dado de alta no aparecía en el panel aunque ya estuviera en
+    // la flota y en la factura, y el dueño no sabía si le faltaba activar la
+    // cuenta o simplemente no había trabajado. Solo los que ya existían al
+    // acabar el periodo: en un mes anterior a su alta no pinta nada. `hasta`
+    // es el día a las 00:00, así que se cuenta el día entero: si no, uno dado
+    // de alta hoy no salía en «Mes actual» hasta mañana.
+    const finDelPeriodo = hasta ? new Date(hasta.getTime() + 24 * 60 * 60 * 1000) : null;
+    const activosSinPartes = await prisma.conductor.findMany({
+        where: {
+            cliente_id,
+            es_patron: false,
+            activo: true,
+            id: { notIn: [...porAsalariado.keys()] },
+            ...(finDelPeriodo ? { created_at: { lt: finDelPeriodo } } : {}),
+        },
+        include: { usuario: { select: { nombre: true, password_hash: true } } },
+    });
+    for (const c of activosSinPartes) {
+        porAsalariado.set(c.id, {
+            conductor_id: c.id,
+            nombre: c.usuario?.nombre ?? 'Asalariado',
+            es_patron: false,
+            partes: 0, bruto: 0, combustible: 0, datafono: 0, efectivo: 0, neto_generado: 0,
+            reparto: 0, seguridad_social: 0, percibe: 0, para_el_patron: 0,
+            activo: true,
+            cuenta_activada: cuentaActivada(c.usuario?.password_hash),
+        });
+    }
+    const tieneAsalariados = (await prisma.conductor.count({
+        where: { cliente_id, es_patron: false, activo: true },
+    })) > 0;
 
     for (const detalle of porAsalariado.values()) {
         detalle.neto_generado = detalle.bruto - detalle.combustible;
@@ -343,6 +390,7 @@ export async function calcularResumen({ cliente_id, desde, hasta }: ResumenInput
         gastos_fijos_prorrateados: gastosFijosProrrateados,
         seguridad_social: ss.total,
         asalariados,
+        tiene_asalariados: tieneAsalariados,
         patron,
         ss_modo_descuento: modoSS,
         seguridad_social_detalle: ss.detalle,
